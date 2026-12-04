@@ -9,6 +9,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using RGVMonitor.App.Demo;
 using RGVMonitor.Core;
 using RGVMonitor.Core.Content;
 using RGVMonitor.Core.Models;
@@ -192,6 +193,8 @@ public partial class LastMatchViewModel : ObservableObject
         IsBusy = true;
         try
         {
+            if (DemoMode.IsEnabled) { await LoadDemoAsync(); return; }
+
             // Los iconos vienen de valorant-api (no del juego), pero si falla la red
             // seguimos mostrando la tabla en texto.
             if (_services is not null)
@@ -418,6 +421,7 @@ public partial class LastMatchViewModel : ObservableObject
 
     public void SaveNote(LastMatchRowViewModel row, string tag, string note)
     {
+        if (DemoMode.IsEnabled) { SaveDemoNote(row, tag, note); return; }
         var name = !string.IsNullOrWhiteSpace(row.StoredName)
             ? row.StoredName
             : _notes.Get(row.Puuid)?.Name ?? "";
@@ -425,5 +429,5 @@ public partial class LastMatchViewModel : ObservableObject
         row.ApplyNote(_notes.Get(row.Puuid));
     }
 
-    public PlayerNote? GetNote(string puuid) => _notes.Get(puuid);
+    public PlayerNote? GetNote(string puuid) => DemoMode.IsEnabled ? DemoData.GetNote(puuid) : _notes.Get(puuid);
 }

@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
+using RGVMonitor.App.Demo;
 using RGVMonitor.Core.Models;
 
 namespace RGVMonitor.App.ViewModels;
@@ -31,6 +32,7 @@ public partial class SkinsViewModel : ObservableObject
     /// así, al volver a la pestaña dentro de la misma partida, no recarga.
     public async Task EnsureLoadedAsync(string matchSig)
     {
+        if (DemoMode.IsEnabled) { await LoadDemoAsync(matchSig); return; }
         if (_services is null)
         {
             Status = "Aún no conectado a VALORANT.";
