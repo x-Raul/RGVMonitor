@@ -320,7 +320,8 @@ public static class Motion
         var visual = ElementCompositionPreview.GetElementVisual(element);
         visual.StopAnimation("Opacity");
         visual.StopAnimation("Scale");
-        visual.StopAnimation("Translation");
+        // "Translation" solo existe si se activó antes (Reveal); si no, StopAnimation lanza.
+        try { visual.StopAnimation("Translation"); } catch { }
         visual.Opacity = 1f;
         visual.Scale = Vector3.One;
     }

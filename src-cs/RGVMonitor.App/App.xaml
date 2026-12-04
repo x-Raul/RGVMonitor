@@ -146,7 +146,7 @@
             <!-- Píldora de estado (chip redondeado con borde). -->
             <Style x:Key="PillStyle" TargetType="Border">
                 <Setter Property="Padding" Value="10,4,11,5" />
-                <Setter Property="CornerRadius" Value="999" />
+                <Setter Property="CornerRadius" Value="13" />
                 <Setter Property="Background" Value="{StaticResource GlassInsetBrush}" />
                 <Setter Property="BorderBrush" Value="{StaticResource GlassStrokeBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
