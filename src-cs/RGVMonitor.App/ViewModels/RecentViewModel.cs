@@ -24,6 +24,10 @@ public partial class RecentViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
+    /// Ya se hizo una búsqueda con texto (para distinguir "aún no has buscado" de "sin resultados").
+    [ObservableProperty]
+    private bool _hasSearched;
+
     public ObservableCollection<RecentMatchViewModel> Matches { get; } = new();
 
     public RecentViewModel(RGVMonitorServices? services) => _services = services;
@@ -32,6 +36,7 @@ public partial class RecentViewModel : ObservableObject
     private async Task Search()
     {
         Matches.Clear();
+        HasSearched = false;
         if (DemoMode.IsEnabled) { await SearchDemoAsync(); return; }
         if (_services is null) { Status = "Aún no conectado a VALORANT."; return; }
 
@@ -39,6 +44,7 @@ public partial class RecentViewModel : ObservableObject
         if (string.IsNullOrEmpty(q)) { Status = "Busca un jugador por su nombre."; return; }
 
         IsBusy = true;
+        HasSearched = true;
         try
         {
             if (_rankIcons.Count == 0)
