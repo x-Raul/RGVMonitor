@@ -47,6 +47,7 @@ public partial class LastMatchRowViewModel : ObservableObject
         // Sin match-details (historial local) no hay estadísticas: todo "—".
         var line = stats is null ? null : StatLine.From(stats);
         Score = stats?.Score ?? 0;
+        AcsValue = stats is { RoundsPlayed: > 0 } ? stats.Score / stats.RoundsPlayed : null;
         Acs = line?.Acs ?? "—";
         Kda = line?.Kda ?? "—";
         KdRatio = line?.KdRatio ?? "—";
@@ -96,6 +97,21 @@ public partial class LastMatchRowViewModel : ObservableObject
     public ImageSource? AgentIcon { get; }
 
     public string Acs { get; }
+    /// ACS numérico (null sin estadísticas); sirve para la barra relativa.
+    public int? AcsValue { get; }
+
+    /// ACS respecto al mejor ACS de la partida (0..1), para la barrita bajo la cifra.
+    /// Se fija al montar la tabla (<see cref="LastMatchViewModel"/>.ReplacePlayers).
+    [ObservableProperty] private double _acsRatio;
+    [ObservableProperty] private Visibility _acsBarVisibility = Visibility.Collapsed;
+
+    internal void SetAcsRatio(int? bestAcs)
+    {
+        AcsRatio = AcsValue is int acs && bestAcs is int best && best > 0
+            ? Math.Clamp((double)acs / best, 0, 1) : 0;
+        AcsBarVisibility = AcsRatio > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public string Kda { get; }
     public string KdRatio { get; }
     public Brush KdBrush { get; }
@@ -160,6 +176,8 @@ public partial class LastMatchViewModel : ObservableObject
     [ObservableProperty] private Visibility _summaryVisibility = Visibility.Collapsed;
     [ObservableProperty] private string _resultText = "";
     [ObservableProperty] private Brush? _resultBrush;
+    /// Color del resultado para tintar el banner (verde victoria, rojo derrota, neutro empate).
+    [ObservableProperty] private Windows.UI.Color _resultColor = Colors.Transparent;
     [ObservableProperty] private string _allyScore = "";
     [ObservableProperty] private string _enemyScore = "";
     [ObservableProperty] private string _mapName = "";
@@ -334,6 +352,12 @@ public partial class LastMatchViewModel : ObservableObject
             false => "StatBadBrush",
             _ => "TextFillColorPrimaryBrush"
         }];
+        ResultColor = Application.Current.Resources[info.Won switch
+        {
+            true => "StatGoodBrush",
+            false => "StatBadBrush",
+            _ => "TextMidBrush"
+        }] is SolidColorBrush tint ? tint.Color : Colors.Gray;
         AllyScore = info.AllyRounds.ToString();
         EnemyScore = info.EnemyRounds.ToString();
         AllyHeader = $"Tu equipo · {info.AllyRounds} rondas";
@@ -395,9 +419,16 @@ public partial class LastMatchViewModel : ObservableObject
 
     private void ReplacePlayers(IEnumerable<LastMatchRowViewModel> rows)
     {
+        var list = rows.ToList();
+        // Barra de ACS relativa al mejor de la partida (antes de añadir, para que la
+        // fila ya la tenga al dibujarse). Vale para la API, el historial y el demo.
+        var bestAcs = list.Max(r => r.AcsValue);
+        foreach (var row in list)
+            row.SetAcsRatio(bestAcs);
+
         AllyPlayers.Clear();
         EnemyPlayers.Clear();
-        foreach (var row in rows)
+        foreach (var row in list)
             (row.IsAlly ? AllyPlayers : EnemyPlayers).Add(row);
         TableVisibility = AllyPlayers.Count + EnemyPlayers.Count > 0
             ? Visibility.Visible : Visibility.Collapsed;

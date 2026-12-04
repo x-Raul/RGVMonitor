@@ -1,249 +1,134 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Partida anterior (rediseño 2.0): banner de resultado "de retransmisión" sobre el mapa
+  (con deriva lenta tipo Ken Burns y tinte del resultado), y los dos equipos en tarjetas
+  de cristal. El fondo de la página es transparente: detrás pinta la luz ambiental.
+-->
 <Page
     x:Class="RGVMonitor.App.LastMatchPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:vm="using:RGVMonitor.App.ViewModels">
+    xmlns:local="using:RGVMonitor.App"
+    xmlns:vm="using:RGVMonitor.App.ViewModels"
+    Loaded="OnPageLoaded"
+    Unloaded="OnPageUnloaded">
 
     <Page.Resources>
-        <!-- Fila de jugador (la usan las dos secciones: tu equipo y rivales). -->
-        <DataTemplate x:Key="LastMatchRowTemplate" x:DataType="vm:LastMatchRowViewModel">
-            <Grid Padding="16,8" ColumnSpacing="10" Margin="0,1"
-                  Background="{x:Bind RowBackground}" CornerRadius="6">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="4" />
-                    <ColumnDefinition Width="40" />
-                    <ColumnDefinition Width="*" MinWidth="180" />
-                    <ColumnDefinition Width="150" />
-                    <ColumnDefinition Width="52" />
-                    <ColumnDefinition Width="96" />
-                    <ColumnDefinition Width="52" />
-                    <ColumnDefinition Width="52" />
-                    <ColumnDefinition Width="52" />
-                    <ColumnDefinition Width="44" />
-                    <ColumnDefinition Width="36" />
-                </Grid.ColumnDefinitions>
+        <!-- Deriva lenta del mapa del banner (ida y vuelta, ~20 s). Se para al salir. -->
+        <Storyboard x:Name="KenBurns" AutoReverse="True" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="MapDrift" Storyboard.TargetProperty="ScaleX"
+                             From="1.03" To="1.1" Duration="0:0:20">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="MapDrift" Storyboard.TargetProperty="ScaleY"
+                             From="1.03" To="1.1" Duration="0:0:20">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+            <DoubleAnimation Storyboard.TargetName="MapDrift" Storyboard.TargetProperty="TranslateX"
+                             From="-14" To="14" Duration="0:0:20">
+                <DoubleAnimation.EasingFunction>
+                    <SineEase EasingMode="EaseInOut" />
+                </DoubleAnimation.EasingFunction>
+            </DoubleAnimation>
+        </Storyboard>
 
-                <Rectangle Grid.Column="0" Style="{StaticResource TeamStripeStyle}"
-                           Fill="{x:Bind TeamBrush}" />
+        <!-- Icono de Recargar girando mientras carga. -->
+        <Storyboard x:Name="ReloadSpin" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="ReloadIconRotation" Storyboard.TargetProperty="Angle"
+                             From="0" To="360" Duration="0:0:0.9" />
+        </Storyboard>
 
-                <Border Grid.Column="1" Style="{StaticResource AvatarBorderStyle}"
-                        ToolTipService.ToolTip="{x:Bind Agent}">
-                    <Image Source="{x:Bind AgentIcon}" Stretch="UniformToFill" />
-                </Border>
-
-                <StackPanel Grid.Column="2" Spacing="2" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Grid>
-                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource PlayerNameTextStyle}"
-                                       Visibility="{x:Bind NormalNameVisibility}"
-                                       ToolTipService.ToolTip="Clic para copiar el nombre"
-                                       Tapped="OnCopyName" />
-                            <TextBlock Text="{x:Bind Name}" Style="{StaticResource HiddenPlayerNameTextStyle}"
-                                       Visibility="{x:Bind HiddenNameVisibility}"
-                                       ToolTipService.ToolTip="Nombre oculto · clic para copiarlo"
-                                       Tapped="OnCopyName" />
-                        </Grid>
-                        <!-- MVP de la partida / del otro equipo -->
-                        <Border Style="{StaticResource NoteChipStyle}" VerticalAlignment="Center"
-                                Background="{x:Bind MvpBrush, Mode=OneWay}"
-                                Visibility="{x:Bind MvpVisibility, Mode=OneWay}">
-                            <TextBlock Text="{x:Bind MvpText, Mode=OneWay}" FontSize="10"
-                                       FontWeight="Bold" Foreground="#FF1A1A1A" />
-                        </Border>
-                    </StackPanel>
-                    <TextBlock Text="{x:Bind Agent}" Style="{StaticResource CaptionTextStyle}" />
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Border Style="{StaticResource NoteChipStyle}"
-                                Background="{x:Bind NoteBrush, Mode=OneWay}"
-                                Visibility="{x:Bind NoteChipVisibility, Mode=OneWay}">
-                            <TextBlock Text="{x:Bind NoteLabel, Mode=OneWay}"
-                                       FontSize="10" FontWeight="SemiBold" Foreground="White" />
-                        </Border>
-                        <TextBlock Text="{x:Bind NoteText, Mode=OneWay}"
-                                   Visibility="{x:Bind NoteTextVisibility, Mode=OneWay}"
-                                   Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center"
-                                   ToolTipService.ToolTip="{x:Bind NoteText, Mode=OneWay}" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8"
-                            VerticalAlignment="Center">
-                    <Image Source="{x:Bind RankIcon}" Width="28" Height="28" />
-                    <TextBlock Text="{x:Bind RankName}" FontWeight="SemiBold" VerticalAlignment="Center"
-                               TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-
-                <TextBlock Grid.Column="4" Text="{x:Bind Acs}" Style="{StaticResource StatTextStyle}" />
-                <TextBlock Grid.Column="5" Text="{x:Bind Kda}" Style="{StaticResource MutedStatTextStyle}" />
-                <TextBlock Grid.Column="6" Text="{x:Bind KdRatio}" Foreground="{x:Bind KdBrush}"
-                           Style="{StaticResource StatTextStyle}" />
-                <TextBlock Grid.Column="7" Text="{x:Bind Adr}" Style="{StaticResource MutedStatTextStyle}" />
-                <TextBlock Grid.Column="8" Text="{x:Bind Hs}" Foreground="{x:Bind HsBrush}"
-                           Style="{StaticResource StatTextStyle}" />
-                <TextBlock Grid.Column="9" Text="{x:Bind FirstKills}" Style="{StaticResource MutedStatTextStyle}" />
-
-                <Button Grid.Column="10" Click="OnNotePlayer"
-                        Style="{StaticResource IconButtonStyle}"
-                        AutomationProperties.Name="Marcar o anotar jugador"
-                        ToolTipService.ToolTip="Marcar / nota">
-                    <FontIcon Glyph="&#xE7C1;" FontSize="14" />
-                </Button>
-            </Grid>
-        </DataTemplate>
-
-        <!-- Cifra del banner: etiqueta pequeña arriba, valor debajo. -->
-        <Style x:Key="BannerLabelStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Opacity" Value="0.7" />
+        <!-- ═════════ Banner ═════════ -->
+        <Style x:Key="ResultWordStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFontFamily}" />
+            <Setter Property="FontSize" Value="60" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontStretch" Value="Condensed" />
+            <Setter Property="CharacterSpacing" Value="-10" />
+            <Setter Property="TextLineBounds" Value="Tight" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
         </Style>
-        <Style x:Key="BannerValueStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="16" />
+        <Style x:Key="ScoreFigureStyle" TargetType="TextBlock" BasedOn="{StaticResource FigureTextStyle}">
+            <Setter Property="FontSize" Value="50" />
+            <Setter Property="FontStretch" Value="SemiCondensed" />
+            <Setter Property="CharacterSpacing" Value="-20" />
+            <Setter Property="TextLineBounds" Value="Tight" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+        </Style>
+        <!-- Celdas de "tu rendimiento": etiqueta pequeña arriba, cifra debajo. -->
+        <Style x:Key="BannerCellStyle" TargetType="StackPanel">
+            <Setter Property="Spacing" Value="3" />
+            <Setter Property="MinWidth" Value="54" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style x:Key="BannerLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource EyebrowTextStyle}">
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="CharacterSpacing" Value="120" />
+            <Setter Property="Foreground" Value="{StaticResource TextMidBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="BannerValueStyle" TargetType="TextBlock" BasedOn="{StaticResource FigureTextStyle}">
+            <Setter Property="FontSize" Value="23" />
+            <Setter Property="CharacterSpacing" Value="-10" />
+            <Setter Property="Foreground" Value="{StaticResource TextHiBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="BannerDividerStyle" TargetType="Rectangle">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{StaticResource GlassStrokeBrush}" />
+        </Style>
+
+        <!-- ═════════ Equipos ═════════ -->
+        <Style x:Key="TeamTitleStyle" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFontFamily}" />
+            <Setter Property="FontSize" Value="17" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontStretch" Value="SemiCondensed" />
+            <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
-    </Page.Resources>
+        <!-- Insignia MVP / MVP equipo (oro / plata, texto en tinta). -->
+        <Style x:Key="MvpBadgeStyle" TargetType="Border">
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="6,1,6,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
 
-    <Grid Style="{StaticResource PageRootStyle}">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        <!-- Fila de jugador (la usan las dos secciones: tu equipo y rivales). El Grid de fuera
+             hace la entrada escalonada (composición); el de dentro, el realce al pasar el ratón. -->
+        <DataTemplate x:Key="LastMatchRowTemplate" x:DataType="vm:LastMatchRowViewModel">
+            <Grid Loaded="OnRowLoaded" Margin="0,1">
+                <Grid local:Motion.HoverLift="True" CornerRadius="10"
+                      Background="{x:Bind RowBackground}"
+                      PointerEntered="OnRowPointerEntered" PointerExited="OnRowPointerExited"
+                      PointerCanceled="OnRowPointerExited">
+                    <!-- Realce al pasar el ratón (fundido). -->
+                    <Border CornerRadius="10" Background="{StaticResource RowHoverBrush}" Opacity="0"
+                            IsHitTestVisible="False">
+                        <Border.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.16" />
+                        </Border.OpacityTransition>
+                    </Border>
+                    <!-- Borde del MVP: oro (partida) o plata (otro equipo), suave. -->
+                    <Border CornerRadius="10" BorderThickness="1" Opacity="0.6" IsHitTestVisible="False"
+                            BorderBrush="{x:Bind MvpBrush, Mode=OneWay}"
+                            Visibility="{x:Bind MvpVisibility, Mode=OneWay}" />
 
-        <Grid Grid.Row="0" ColumnSpacing="12">
-            <Grid.ChildrenTransitions>
-                <TransitionCollection>
-                    <EntranceThemeTransition FromVerticalOffset="-16" />
-                </TransitionCollection>
-            </Grid.ChildrenTransitions>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Spacing="2">
-                <TextBlock Text="Partida anterior" Style="{StaticResource PageTitleStyle}" />
-                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
-                           Style="{StaticResource PageSubtitleStyle}" />
-            </StackPanel>
-            <ProgressRing Grid.Column="1" IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                          Width="20" Height="20" VerticalAlignment="Center" />
-            <Button Grid.Column="2" VerticalAlignment="Center"
-                    Click="OnReloadClicked"
-                    Command="{x:Bind ViewModel.LoadCommand}"
-                    AutomationProperties.Name="Recargar partida anterior"
-                    ToolTipService.ToolTip="Volver a cargar la última partida">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon Glyph="&#xE72C;" FontSize="14" />
-                    <TextBlock Text="Recargar" />
-                </StackPanel>
-            </Button>
-        </Grid>
-
-        <!-- Banner de resultado: mapa de fondo, marcador y tu rendimiento. Siempre en
-             oscuro para que el texto se lea sobre la imagen en cualquier tema.
-             Altura fija: con Auto la imagen del mapa pide su tamaño natural y
-             empuja la tabla fuera de la pantalla. -->
-        <Border Grid.Row="1" RequestedTheme="Dark" CornerRadius="12" Height="136"
-                BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                Background="#FF16181D"
-                Visibility="{x:Bind ViewModel.SummaryVisibility, Mode=OneWay}">
-            <Grid>
-                <Image Source="{x:Bind ViewModel.MapSplash, Mode=OneWay}" Stretch="UniformToFill"
-                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.6" />
-                <Rectangle>
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#F216181D" Offset="0" />
-                            <GradientStop Color="#B316181D" Offset="0.45" />
-                            <GradientStop Color="#E616181D" Offset="1" />
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
-
-                <Grid Padding="24,18,24,20" ColumnSpacing="24">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-
-                    <!-- Resultado + marcador + mapa -->
-                    <StackPanel Grid.Column="0" Spacing="6" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="16">
-                            <TextBlock Text="{x:Bind ViewModel.ResultText, Mode=OneWay}"
-                                       Foreground="{x:Bind ViewModel.ResultBrush, Mode=OneWay}"
-                                       FontSize="30" FontWeight="Bold" CharacterSpacing="-20" />
-                            <TextBlock FontSize="30" FontWeight="SemiBold" CharacterSpacing="-20"
-                                       VerticalAlignment="Center">
-                                <Run Text="{x:Bind ViewModel.AllyScore, Mode=OneWay}" Foreground="{StaticResource AllyBrush}" />
-                                <Run Text=" : " Foreground="#80FFFFFF" />
-                                <Run Text="{x:Bind ViewModel.EnemyScore, Mode=OneWay}" Foreground="{StaticResource EnemyBrush}" />
-                            </TextBlock>
-                        </StackPanel>
-                        <TextBlock>
-                            <Run Text="{x:Bind ViewModel.MapName, Mode=OneWay}" FontWeight="SemiBold" />
-                            <Run Text="  ·  " Foreground="#80FFFFFF" />
-                            <Run Text="{x:Bind ViewModel.MatchMeta, Mode=OneWay}" Foreground="#B3FFFFFF" />
-                        </TextBlock>
-                    </StackPanel>
-
-                    <!-- Tu rendimiento: RR + rango y cifras clave -->
-                    <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                            <TextBlock Text="{x:Bind ViewModel.RrDelta, Mode=OneWay}"
-                                       Foreground="{x:Bind ViewModel.RrDeltaBrush, Mode=OneWay}"
-                                       Visibility="{x:Bind ViewModel.RrVisibility, Mode=OneWay}"
-                                       FontSize="22" FontWeight="Bold" VerticalAlignment="Center" />
-                            <Image Source="{x:Bind ViewModel.RankAfterIcon, Mode=OneWay}"
-                                   Width="28" Height="28" VerticalAlignment="Center" />
-                            <TextBlock Text="{x:Bind ViewModel.RankAfter, Mode=OneWay}"
-                                       FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="22" HorizontalAlignment="Right"
-                                    Visibility="{x:Bind ViewModel.SelfStatsVisibility, Mode=OneWay}">
-                            <StackPanel ToolTipService.ToolTip="Puntuación de combate media por ronda">
-                                <TextBlock Text="ACS" Style="{StaticResource BannerLabelStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.SelfAcs, Mode=OneWay}" Style="{StaticResource BannerValueStyle}" />
-                            </StackPanel>
-                            <StackPanel ToolTipService.ToolTip="Bajas / muertes / asistencias">
-                                <TextBlock Text="K / D / A" Style="{StaticResource BannerLabelStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.SelfKda, Mode=OneWay}" Style="{StaticResource BannerValueStyle}" />
-                            </StackPanel>
-                            <StackPanel ToolTipService.ToolTip="Daño medio por ronda">
-                                <TextBlock Text="ADR" Style="{StaticResource BannerLabelStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.SelfAdr, Mode=OneWay}" Style="{StaticResource BannerValueStyle}" />
-                            </StackPanel>
-                            <StackPanel ToolTipService.ToolTip="Porcentaje de impactos en la cabeza">
-                                <TextBlock Text="HS" Style="{StaticResource BannerLabelStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.SelfHs, Mode=OneWay}" Style="{StaticResource BannerValueStyle}" />
-                            </StackPanel>
-                            <StackPanel ToolTipService.ToolTip="Primeras bajas de ronda">
-                                <TextBlock Text="1ª baja" Style="{StaticResource BannerLabelStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.SelfFirstKills, Mode=OneWay}" Style="{StaticResource BannerValueStyle}" />
-                            </StackPanel>
-                        </StackPanel>
-                    </StackPanel>
-                </Grid>
-            </Grid>
-        </Border>
-
-        <!-- Tabla por equipos -->
-        <Border Grid.Row="2" Style="{StaticResource SurfaceCardStyle}"
-                Visibility="{x:Bind ViewModel.TableVisibility, Mode=OneWay}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-
-                <Border Grid.Row="0" Style="{StaticResource TableHeaderStyle}">
-                    <Grid ColumnSpacing="10">
+                    <Grid Padding="14,6" ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="4" />
                             <ColumnDefinition Width="40" />
                             <ColumnDefinition Width="*" MinWidth="180" />
-                            <ColumnDefinition Width="150" />
-                            <ColumnDefinition Width="52" />
+                            <ColumnDefinition Width="156" />
+                            <ColumnDefinition Width="60" />
                             <ColumnDefinition Width="96" />
                             <ColumnDefinition Width="52" />
                             <ColumnDefinition Width="52" />
@@ -251,63 +136,564 @@
                             <ColumnDefinition Width="44" />
                             <ColumnDefinition Width="36" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="2" Text="JUGADOR" Style="{StaticResource ColumnHeaderTextStyle}" />
-                        <TextBlock Grid.Column="3" Text="RANGO" Style="{StaticResource ColumnHeaderTextStyle}" />
-                        <TextBlock Grid.Column="4" Text="ACS" Style="{StaticResource NumericColumnHeaderTextStyle}"
-                                   ToolTipService.ToolTip="Puntuación de combate media por ronda" />
-                        <TextBlock Grid.Column="5" Text="K / D / A" Style="{StaticResource NumericColumnHeaderTextStyle}"
-                                   ToolTipService.ToolTip="Bajas / muertes / asistencias" />
-                        <TextBlock Grid.Column="6" Text="KD" Style="{StaticResource NumericColumnHeaderTextStyle}"
-                                   ToolTipService.ToolTip="Bajas por muerte en esta partida" />
-                        <TextBlock Grid.Column="7" Text="ADR" Style="{StaticResource NumericColumnHeaderTextStyle}"
-                                   ToolTipService.ToolTip="Daño medio por ronda" />
-                        <TextBlock Grid.Column="8" Text="HS" Style="{StaticResource NumericColumnHeaderTextStyle}"
-                                   ToolTipService.ToolTip="Porcentaje de impactos en la cabeza" />
-                        <TextBlock Grid.Column="9" Text="1ªB" Style="{StaticResource NumericColumnHeaderTextStyle}"
-                                   ToolTipService.ToolTip="Primeras bajas de ronda" />
+
+                        <Rectangle Grid.Column="0" Style="{StaticResource TeamStripeStyle}"
+                                   Fill="{x:Bind TeamBrush}" />
+
+                        <Border Grid.Column="1" Style="{StaticResource AvatarBorderStyle}"
+                                ToolTipService.ToolTip="{x:Bind Agent}">
+                            <Image Source="{x:Bind AgentIcon}" Stretch="UniformToFill" />
+                        </Border>
+
+                        <Grid Grid.Column="2" RowSpacing="1" VerticalAlignment="Center">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Grid>
+                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource PlayerNameTextStyle}"
+                                               Visibility="{x:Bind NormalNameVisibility}"
+                                               ToolTipService.ToolTip="Clic para copiar el nombre"
+                                               Tapped="OnCopyName" />
+                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource HiddenPlayerNameTextStyle}"
+                                               Visibility="{x:Bind HiddenNameVisibility}"
+                                               ToolTipService.ToolTip="Nombre oculto · clic para copiarlo"
+                                               Tapped="OnCopyName" />
+                                </Grid>
+                                <!-- MVP de la partida / del otro equipo -->
+                                <Border Style="{StaticResource MvpBadgeStyle}"
+                                        Background="{x:Bind MvpBrush, Mode=OneWay}"
+                                        Visibility="{x:Bind MvpVisibility, Mode=OneWay}">
+                                    <TextBlock Text="{x:Bind MvpText, Mode=OneWay}"
+                                               FontFamily="{StaticResource DisplayFontFamily}"
+                                               FontSize="10.5" FontWeight="Bold" CharacterSpacing="40"
+                                               Foreground="{StaticResource TextOnLightBrush}" />
+                                </Border>
+                            </StackPanel>
+                            <!-- Agente · etiqueta · nota (en una sola línea para que la fila sea baja). -->
+                            <Grid Grid.Row="1" ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind Agent}" Style="{StaticResource CaptionTextStyle}"
+                                           VerticalAlignment="Center" />
+                                <Border Grid.Column="1" Style="{StaticResource NoteChipStyle}"
+                                        VerticalAlignment="Center"
+                                        Background="{x:Bind NoteBrush, Mode=OneWay}"
+                                        Visibility="{x:Bind NoteChipVisibility, Mode=OneWay}">
+                                    <TextBlock Text="{x:Bind NoteLabel, Mode=OneWay}"
+                                               FontSize="10" FontWeight="SemiBold" Foreground="White" />
+                                </Border>
+                                <TextBlock Grid.Column="2" Text="{x:Bind NoteText, Mode=OneWay}"
+                                           Visibility="{x:Bind NoteTextVisibility, Mode=OneWay}"
+                                           Style="{StaticResource CaptionTextStyle}" VerticalAlignment="Center"
+                                           ToolTipService.ToolTip="{x:Bind NoteText, Mode=OneWay}" />
+                            </Grid>
+                        </Grid>
+
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8"
+                                    VerticalAlignment="Center">
+                            <Image Source="{x:Bind RankIcon}" Width="28" Height="28" />
+                            <TextBlock Text="{x:Bind RankName}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       Foreground="{StaticResource TextHiBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+
+                        <!-- ACS + barra relativa al mejor ACS de la partida. -->
+                        <Grid Grid.Column="4" VerticalAlignment="Center" RowSpacing="4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock local:Motion.CountUpText="{x:Bind Acs}" local:Motion.CountUpDuration="1000"
+                                       Style="{StaticResource StatTextStyle}" />
+                            <Grid Grid.Row="1" Width="40" Height="3" HorizontalAlignment="Center"
+                                  Visibility="{x:Bind AcsBarVisibility, Mode=OneWay}">
+                                <Rectangle Fill="{StaticResource GlassStrokeBrush}" RadiusX="1.5" RadiusY="1.5" />
+                                <Rectangle Fill="{x:Bind TeamBrush}" RadiusX="1.5" RadiusY="1.5"
+                                           Loaded="OnAcsBarLoaded" />
+                            </Grid>
+                        </Grid>
+                        <TextBlock Grid.Column="5" Text="{x:Bind Kda}" Style="{StaticResource MutedStatTextStyle}" />
+                        <TextBlock Grid.Column="6" Text="{x:Bind KdRatio}" Foreground="{x:Bind KdBrush}"
+                                   Style="{StaticResource StatTextStyle}" />
+                        <TextBlock Grid.Column="7" Text="{x:Bind Adr}" Style="{StaticResource MutedStatTextStyle}" />
+                        <TextBlock Grid.Column="8" Text="{x:Bind Hs}" Foreground="{x:Bind HsBrush}"
+                                   Style="{StaticResource StatTextStyle}" />
+                        <TextBlock Grid.Column="9" Text="{x:Bind FirstKills}" Style="{StaticResource MutedStatTextStyle}" />
+
+                        <Button Grid.Column="10" Click="OnNotePlayer"
+                                Style="{StaticResource IconButtonStyle}"
+                                local:Motion.PressFeedback="True"
+                                AutomationProperties.Name="Marcar o anotar jugador"
+                                ToolTipService.ToolTip="Marcar / nota">
+                            <FontIcon Glyph="&#xE7C1;" FontSize="14" />
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ═════════ Cabecera: título, estado y Recargar ═════════ -->
+        <Grid Grid.Row="0" Padding="32,22,32,0" ColumnSpacing="16" local:Motion.Reveal="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Spacing="4">
+                <TextBlock Text="Partida anterior" Style="{StaticResource HeroTitleStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}"
+                           Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
+            <Button Grid.Column="1" VerticalAlignment="Center"
+                    Style="{StaticResource GhostButtonStyle}"
+                    local:Motion.PressFeedback="True"
+                    Click="OnReloadClicked"
+                    Command="{x:Bind ViewModel.LoadCommand}"
+                    AutomationProperties.Name="Recargar partida anterior"
+                    ToolTipService.ToolTip="Volver a cargar la última partida">
+                <StackPanel Orientation="Horizontal" Spacing="9">
+                    <FontIcon Glyph="&#xE72C;" FontSize="14" RenderTransformOrigin="0.5,0.5">
+                        <FontIcon.RenderTransform>
+                            <RotateTransform x:Name="ReloadIconRotation" />
+                        </FontIcon.RenderTransform>
+                    </FontIcon>
+                    <TextBlock Text="Recargar" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- ═════════ Contenido desplazable: banner + equipos ═════════ -->
+        <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Padding="32,18,32,28" Spacing="14">
+
+                <!-- Banner de resultado: mapa de fondo, marcador y tu rendimiento.
+                     Altura fija: con Auto la imagen del mapa pide su tamaño natural y
+                     empuja la tabla fuera de la pantalla. -->
+                <Border x:Name="Banner" Height="184" CornerRadius="18"
+                        Background="{StaticResource InkRaisedBrush}"
+                        BorderBrush="{StaticResource GlassStrokeStrongBrush}" BorderThickness="1"
+                        Visibility="{x:Bind ViewModel.SummaryVisibility, Mode=OneWay}">
+                    <Grid>
+                        <!-- Mapa con deriva lenta -->
+                        <Image x:Name="MapImage" Source="{x:Bind ViewModel.MapSplash, Mode=OneWay}"
+                               Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               RenderTransformOrigin="0.5,0.5" ImageOpened="OnMapImageOpened">
+                            <Image.RenderTransform>
+                                <CompositeTransform x:Name="MapDrift" ScaleX="1.03" ScaleY="1.03" />
+                            </Image.RenderTransform>
+                        </Image>
+
+                        <!-- Velo de tinta: denso a la izquierda (texto), abierto en el centro. -->
+                        <Rectangle IsHitTestVisible="False">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="#F507090D" Offset="0" />
+                                    <GradientStop Color="#C207090D" Offset="0.36" />
+                                    <GradientStop Color="#8507090D" Offset="0.6" />
+                                    <GradientStop Color="#E607090D" Offset="1" />
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <Rectangle IsHitTestVisible="False">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                                    <GradientStop Color="#4007090D" Offset="0" />
+                                    <GradientStop Color="#0007090D" Offset="0.4" />
+                                    <GradientStop Color="#B307090D" Offset="1" />
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <!-- Tinte del resultado: luz verde/roja/neutra que entra por la izquierda. -->
+                        <Rectangle IsHitTestVisible="False">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="{x:Bind local:LastMatchPage.TintStrong(ViewModel.ResultColor), Mode=OneWay}" Offset="0" />
+                                    <GradientStop Color="{x:Bind local:LastMatchPage.TintSoft(ViewModel.ResultColor), Mode=OneWay}" Offset="0.32" />
+                                    <GradientStop Color="{x:Bind local:LastMatchPage.TintClear(ViewModel.ResultColor), Mode=OneWay}" Offset="0.68" />
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <!-- Filo inferior del color del resultado (entra barriendo). -->
+                        <Rectangle x:Name="ResultRule" Height="2" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="{x:Bind ViewModel.ResultColor, Mode=OneWay}" Offset="0" />
+                                    <GradientStop Color="{x:Bind local:LastMatchPage.TintClear(ViewModel.ResultColor), Mode=OneWay}" Offset="0.7" />
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <!-- Brillo superior del cristal -->
+                        <Rectangle Fill="{StaticResource GlassSheenBrush}" IsHitTestVisible="False" />
+
+                        <Grid Padding="30,20,24,24" ColumnSpacing="28">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Resultado + marcador + mapa -->
+                            <StackPanel Grid.Column="0" Spacing="14" VerticalAlignment="Bottom">
+                                <StackPanel x:Name="BannerMeta" Orientation="Horizontal" Spacing="10">
+                                    <TextBlock Text="{x:Bind ViewModel.MapName, Mode=OneWay}"
+                                               FontFamily="{StaticResource DisplayFontFamily}" FontSize="18"
+                                               FontWeight="SemiBold" FontStretch="SemiCondensed"
+                                               Foreground="{StaticResource TextHiBrush}" VerticalAlignment="Center" />
+                                    <Ellipse Width="4" Height="4" Fill="{StaticResource TextLoBrush}"
+                                             VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Bind ViewModel.MatchMeta, Mode=OneWay}" FontSize="13"
+                                               Foreground="{StaticResource TextMidBrush}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <StackPanel Orientation="Horizontal" Spacing="22">
+                                    <!-- Palabra del resultado: entra con fundido y se "aprieta". -->
+                                    <Grid x:Name="ResultWordHost" VerticalAlignment="Bottom">
+                                        <TextBlock x:Name="ResultWord"
+                                                   Text="{x:Bind local:LastMatchPage.Upper(ViewModel.ResultText), Mode=OneWay}"
+                                                   Foreground="{x:Bind ViewModel.ResultBrush, Mode=OneWay}"
+                                                   Style="{StaticResource ResultWordStyle}"
+                                                   AutomationProperties.Name="{x:Bind ViewModel.ResultText, Mode=OneWay}" />
+                                    </Grid>
+                                    <Rectangle Width="1" Height="44" VerticalAlignment="Bottom"
+                                               Fill="{StaticResource GlassStrokeStrongBrush}" />
+                                    <!-- Marcador: cada lado cuenta hasta sus rondas, en su color. -->
+                                    <StackPanel x:Name="ScoreBlock" Orientation="Horizontal" Spacing="12"
+                                                VerticalAlignment="Bottom">
+                                        <TextBlock x:Name="AllyScoreText"
+                                                   local:Motion.CountUpText="{x:Bind ViewModel.AllyScore, Mode=OneWay}"
+                                                   local:Motion.CountUpDuration="900"
+                                                   Foreground="{StaticResource AllyBrush}"
+                                                   Style="{StaticResource ScoreFigureStyle}" />
+                                        <TextBlock Text=":" Foreground="{StaticResource TextLoBrush}"
+                                                   Style="{StaticResource ScoreFigureStyle}" FontWeight="Normal" />
+                                        <TextBlock x:Name="EnemyScoreText"
+                                                   local:Motion.CountUpText="{x:Bind ViewModel.EnemyScore, Mode=OneWay}"
+                                                   local:Motion.CountUpDuration="900"
+                                                   Foreground="{StaticResource EnemyBrush}"
+                                                   Style="{StaticResource ScoreFigureStyle}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- Tu rendimiento: RR + rango y cifras clave -->
+                            <StackPanel Grid.Column="1" Spacing="14" VerticalAlignment="Bottom">
+                                <StackPanel x:Name="RankRow" Orientation="Horizontal" Spacing="12"
+                                            HorizontalAlignment="Right">
+                                    <!-- Píldora de RR (cuenta hasta su valor, en verde/rojo). -->
+                                    <Grid VerticalAlignment="Center"
+                                          Visibility="{x:Bind ViewModel.RrVisibility, Mode=OneWay}">
+                                        <Rectangle Fill="{x:Bind ViewModel.RrDeltaBrush, Mode=OneWay}" Opacity="0.16"
+                                                   RadiusX="16" RadiusY="16" />
+                                        <Rectangle Stroke="{x:Bind ViewModel.RrDeltaBrush, Mode=OneWay}" Opacity="0.55"
+                                                   StrokeThickness="1" RadiusX="16" RadiusY="16" />
+                                        <TextBlock x:Name="RrText" Margin="14,5,15,6"
+                                                   local:Motion.CountUpText="{x:Bind ViewModel.RrDelta, Mode=OneWay}"
+                                                   local:Motion.CountUpDuration="900"
+                                                   Foreground="{x:Bind ViewModel.RrDeltaBrush, Mode=OneWay}"
+                                                   Style="{StaticResource FigureTextStyle}" FontSize="19"
+                                                   FontWeight="Bold" />
+                                    </Grid>
+                                    <Image Source="{x:Bind ViewModel.RankAfterIcon, Mode=OneWay}"
+                                           Width="38" Height="38" VerticalAlignment="Center" />
+                                    <TextBlock Text="{x:Bind ViewModel.RankAfter, Mode=OneWay}"
+                                               FontFamily="{StaticResource DisplayFontFamily}" FontSize="17"
+                                               FontWeight="SemiBold" Foreground="{StaticResource TextHiBrush}"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+
+                                <Border x:Name="StatTray" Padding="4,10" CornerRadius="12"
+                                        Background="#9907090D" BorderBrush="{StaticResource HairlineBrush}"
+                                        BorderThickness="1" HorizontalAlignment="Right"
+                                        Visibility="{x:Bind ViewModel.SelfStatsVisibility, Mode=OneWay}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <StackPanel Style="{StaticResource BannerCellStyle}"
+                                                    ToolTipService.ToolTip="Puntuación de combate media por ronda">
+                                            <TextBlock Text="ACS" Style="{StaticResource BannerLabelStyle}" />
+                                            <TextBlock x:Name="SelfAcsText"
+                                                       local:Motion.CountUpText="{x:Bind ViewModel.SelfAcs, Mode=OneWay}"
+                                                       local:Motion.CountUpDuration="900"
+                                                       Style="{StaticResource BannerValueStyle}" />
+                                        </StackPanel>
+                                        <Rectangle Style="{StaticResource BannerDividerStyle}" />
+                                        <StackPanel Style="{StaticResource BannerCellStyle}"
+                                                    ToolTipService.ToolTip="Bajas / muertes / asistencias">
+                                            <TextBlock Text="K / D / A" Style="{StaticResource BannerLabelStyle}" />
+                                            <TextBlock Text="{x:Bind ViewModel.SelfKda, Mode=OneWay}"
+                                                       Style="{StaticResource BannerValueStyle}" />
+                                        </StackPanel>
+                                        <Rectangle Style="{StaticResource BannerDividerStyle}" />
+                                        <StackPanel Style="{StaticResource BannerCellStyle}"
+                                                    ToolTipService.ToolTip="Daño medio por ronda">
+                                            <TextBlock Text="ADR" Style="{StaticResource BannerLabelStyle}" />
+                                            <TextBlock x:Name="SelfAdrText"
+                                                       local:Motion.CountUpText="{x:Bind ViewModel.SelfAdr, Mode=OneWay}"
+                                                       local:Motion.CountUpDuration="900"
+                                                       Style="{StaticResource BannerValueStyle}" />
+                                        </StackPanel>
+                                        <Rectangle Style="{StaticResource BannerDividerStyle}" />
+                                        <StackPanel Style="{StaticResource BannerCellStyle}"
+                                                    ToolTipService.ToolTip="Porcentaje de impactos en la cabeza">
+                                            <TextBlock Text="HS" Style="{StaticResource BannerLabelStyle}" />
+                                            <TextBlock x:Name="SelfHsText"
+                                                       local:Motion.CountUpText="{x:Bind ViewModel.SelfHs, Mode=OneWay}"
+                                                       local:Motion.CountUpDuration="900"
+                                                       Style="{StaticResource BannerValueStyle}" />
+                                        </StackPanel>
+                                        <Rectangle Style="{StaticResource BannerDividerStyle}" />
+                                        <StackPanel Style="{StaticResource BannerCellStyle}"
+                                                    ToolTipService.ToolTip="Primeras bajas de ronda">
+                                            <TextBlock Text="1ª BAJA" Style="{StaticResource BannerLabelStyle}" />
+                                            <TextBlock x:Name="SelfFirstKillsText"
+                                                       local:Motion.CountUpText="{x:Bind ViewModel.SelfFirstKills, Mode=OneWay}"
+                                                       local:Motion.CountUpDuration="900"
+                                                       Style="{StaticResource BannerValueStyle}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                 </Border>
 
-                <ScrollViewer Grid.Row="1" Padding="6,4,6,8">
-                    <StackPanel>
-                        <!-- Tu equipo -->
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="16,10,16,6">
-                            <Ellipse Style="{StaticResource LegendDotStyle}" Fill="{StaticResource AllyBrush}" />
-                            <TextBlock Text="{x:Bind ViewModel.AllyHeader, Mode=OneWay}"
-                                       Style="{StaticResource CardLabelTextStyle}"
+                <!-- Respaldo sin conexión: hay jugadores del historial pero no marcador. -->
+                <Border Style="{StaticResource GlassCardStyle}" Padding="18,14,22,14"
+                        Visibility="{x:Bind local:LastMatchPage.OfflineVisibility(ViewModel.TableVisibility, ViewModel.SummaryVisibility), Mode=OneWay}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="40" Height="40" CornerRadius="12" VerticalAlignment="Center"
+                                Background="{StaticResource GlassInsetBrush}"
+                                BorderBrush="{StaticResource GlassStrokeBrush}" BorderThickness="1">
+                            <FontIcon Glyph="&#xE81C;" FontSize="17" Foreground="{StaticResource TextMidBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                            <TextBlock Text="HISTORIAL LOCAL" Style="{StaticResource EyebrowTextStyle}"
+                                       HorizontalAlignment="Left" />
+                            <TextBlock Style="{StaticResource PageSubtitleStyle}"
+                                       Foreground="{StaticResource TextHiBrush}"
+                                       Text="Sin marcador ni estadísticas para esta partida: los jugadores salen de tu historial y puedes marcarlos igualmente." />
+                        </StackPanel>
+                        <TextBlock Grid.Column="2" Text="– : –" Style="{StaticResource BigFigureTextStyle}"
+                                   Foreground="{StaticResource TextLoBrush}" />
+                    </Grid>
+                </Border>
+
+                <!-- ═════════ Tu equipo ═════════ -->
+                <Border Style="{StaticResource GlassCardStyle}" Padding="0,0,0,8"
+                        Visibility="{x:Bind ViewModel.TableVisibility, Mode=OneWay}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Rectangle Grid.RowSpan="3" Fill="{StaticResource GlassSheenBrush}"
+                                   RadiusX="15" RadiusY="15" IsHitTestVisible="False" />
+
+                        <!-- Franja del equipo -->
+                        <Grid Grid.Row="0" Height="46" Padding="20,0" ColumnSpacing="12" CornerRadius="15,15,0,0">
+                            <Grid.Background>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="#384C97ED" Offset="0" />
+                                    <GradientStop Color="#0A4C97ED" Offset="0.45" />
+                                    <GradientStop Color="#004C97ED" Offset="1" />
+                                </LinearGradientBrush>
+                            </Grid.Background>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Rectangle Width="4" Height="18" RadiusX="2" RadiusY="2" VerticalAlignment="Center"
+                                       Fill="{StaticResource AllyBrush}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.AllyHeader, Mode=OneWay}"
+                                       Style="{StaticResource TeamTitleStyle}"
                                        Foreground="{StaticResource AllyBrush}" />
-                        </StackPanel>
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.AllyPlayers, Mode=OneWay}"
-                                      ItemTemplate="{StaticResource LastMatchRowTemplate}">
-                            <ItemsControl.ItemContainerTransitions>
-                                <TransitionCollection>
-                                    <EntranceThemeTransition IsStaggeringEnabled="True" />
-                                </TransitionCollection>
-                            </ItemsControl.ItemContainerTransitions>
-                        </ItemsControl>
+                        </Grid>
 
-                        <!-- Rivales -->
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="16,16,16,6">
-                            <Ellipse Style="{StaticResource LegendDotStyle}" Fill="{StaticResource EnemyBrush}" />
-                            <TextBlock Text="{x:Bind ViewModel.EnemyHeader, Mode=OneWay}"
-                                       Style="{StaticResource CardLabelTextStyle}"
+                        <!-- Cabecera de columnas (alineada con las filas: 6 de margen + 14 de la fila). -->
+                        <Grid Grid.Row="1" Padding="20,8,20,6" ColumnSpacing="10"
+                              BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="4" />
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="*" MinWidth="180" />
+                                <ColumnDefinition Width="156" />
+                                <ColumnDefinition Width="60" />
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="44" />
+                                <ColumnDefinition Width="36" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="2" Text="JUGADOR" Style="{StaticResource ColumnHeaderTextStyle}" />
+                            <TextBlock Grid.Column="3" Text="RANGO" Style="{StaticResource ColumnHeaderTextStyle}" />
+                            <TextBlock Grid.Column="4" Text="ACS" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Puntuación de combate media por ronda" />
+                            <TextBlock Grid.Column="5" Text="K / D / A" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Bajas / muertes / asistencias" />
+                            <TextBlock Grid.Column="6" Text="KD" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Bajas por muerte en esta partida" />
+                            <TextBlock Grid.Column="7" Text="ADR" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Daño medio por ronda" />
+                            <TextBlock Grid.Column="8" Text="HS" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Porcentaje de impactos en la cabeza" />
+                            <TextBlock Grid.Column="9" Text="1ªB" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Primeras bajas de ronda" />
+                        </Grid>
+
+                        <ItemsControl Grid.Row="2" Margin="6,0"
+                                      ItemsSource="{x:Bind ViewModel.AllyPlayers, Mode=OneWay}"
+                                      ItemTemplate="{StaticResource LastMatchRowTemplate}" />
+                    </Grid>
+                </Border>
+
+                <!-- ═════════ Rivales ═════════ -->
+                <Border Style="{StaticResource GlassCardStyle}" Padding="0,0,0,8"
+                        Visibility="{x:Bind ViewModel.TableVisibility, Mode=OneWay}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Rectangle Grid.RowSpan="3" Fill="{StaticResource GlassSheenBrush}"
+                                   RadiusX="15" RadiusY="15" IsHitTestVisible="False" />
+
+                        <Grid Grid.Row="0" Height="46" Padding="20,0" ColumnSpacing="12" CornerRadius="15,15,0,0">
+                            <Grid.Background>
+                                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                    <GradientStop Color="#38EE4D4D" Offset="0" />
+                                    <GradientStop Color="#0AEE4D4D" Offset="0.45" />
+                                    <GradientStop Color="#00EE4D4D" Offset="1" />
+                                </LinearGradientBrush>
+                            </Grid.Background>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Rectangle Width="4" Height="18" RadiusX="2" RadiusY="2" VerticalAlignment="Center"
+                                       Fill="{StaticResource EnemyBrush}" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.EnemyHeader, Mode=OneWay}"
+                                       Style="{StaticResource TeamTitleStyle}"
                                        Foreground="{StaticResource EnemyBrush}" />
-                        </StackPanel>
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.EnemyPlayers, Mode=OneWay}"
-                                      ItemTemplate="{StaticResource LastMatchRowTemplate}">
-                            <ItemsControl.ItemContainerTransitions>
-                                <TransitionCollection>
-                                    <EntranceThemeTransition IsStaggeringEnabled="True" />
-                                </TransitionCollection>
-                            </ItemsControl.ItemContainerTransitions>
-                        </ItemsControl>
-                    </StackPanel>
-                </ScrollViewer>
-            </Grid>
-        </Border>
+                        </Grid>
 
-        <InfoBar x:Name="CopyToast" Grid.Row="2" Severity="Success" IsClosable="True"
-                 HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                 Margin="0,0,0,24" MaxWidth="360" />
+                        <Grid Grid.Row="1" Padding="20,8,20,6" ColumnSpacing="10"
+                              BorderBrush="{StaticResource HairlineBrush}" BorderThickness="0,1,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="4" />
+                                <ColumnDefinition Width="40" />
+                                <ColumnDefinition Width="*" MinWidth="180" />
+                                <ColumnDefinition Width="156" />
+                                <ColumnDefinition Width="60" />
+                                <ColumnDefinition Width="96" />
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="44" />
+                                <ColumnDefinition Width="36" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="2" Text="JUGADOR" Style="{StaticResource ColumnHeaderTextStyle}" />
+                            <TextBlock Grid.Column="3" Text="RANGO" Style="{StaticResource ColumnHeaderTextStyle}" />
+                            <TextBlock Grid.Column="4" Text="ACS" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Puntuación de combate media por ronda" />
+                            <TextBlock Grid.Column="5" Text="K / D / A" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Bajas / muertes / asistencias" />
+                            <TextBlock Grid.Column="6" Text="KD" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Bajas por muerte en esta partida" />
+                            <TextBlock Grid.Column="7" Text="ADR" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Daño medio por ronda" />
+                            <TextBlock Grid.Column="8" Text="HS" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Porcentaje de impactos en la cabeza" />
+                            <TextBlock Grid.Column="9" Text="1ªB" Style="{StaticResource NumericColumnHeaderTextStyle}"
+                                       ToolTipService.ToolTip="Primeras bajas de ronda" />
+                        </Grid>
+
+                        <ItemsControl Grid.Row="2" Margin="6,0"
+                                      ItemsSource="{x:Bind ViewModel.EnemyPlayers, Mode=OneWay}"
+                                      ItemTemplate="{StaticResource LastMatchRowTemplate}" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ═════════ Sin partida: marcador "fantasma" ═════════ -->
+        <StackPanel Grid.Row="1" Spacing="22" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Margin="32,0,32,60"
+                    Visibility="{x:Bind local:LastMatchPage.EmptyVisibility(ViewModel.TableVisibility, ViewModel.IsBusy), Mode=OneWay}">
+            <Border x:Name="EmptyBoard" Style="{StaticResource GlassCardStyle}" Width="300" Height="128"
+                    HorizontalAlignment="Center" Padding="22,18">
+                <Grid ColumnSpacing="18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Cinco filas vacías de cada equipo -->
+                    <StackPanel Spacing="7" VerticalAlignment="Center" Opacity="0.55">
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource AllyBrush}" Opacity="0.9" />
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource AllyBrush}" Opacity="0.7" Margin="0,0,10,0" />
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource AllyBrush}" Opacity="0.55" Margin="0,0,22,0" />
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource AllyBrush}" Opacity="0.4" Margin="0,0,30,0" />
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource AllyBrush}" Opacity="0.28" Margin="0,0,40,0" />
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="– : –" Style="{StaticResource FigureTextStyle}"
+                               FontSize="34" FontStretch="SemiCondensed"
+                               Foreground="{StaticResource TextLoBrush}" />
+                    <StackPanel Grid.Column="2" Spacing="7" VerticalAlignment="Center" Opacity="0.55">
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource EnemyBrush}" Opacity="0.9" />
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource EnemyBrush}" Opacity="0.7" Margin="10,0,0,0" />
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource EnemyBrush}" Opacity="0.55" Margin="22,0,0,0" />
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource EnemyBrush}" Opacity="0.4" Margin="30,0,0,0" />
+                        <Rectangle Height="6" RadiusX="3" RadiusY="3" Fill="{StaticResource EnemyBrush}" Opacity="0.28" Margin="40,0,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <StackPanel Spacing="8">
+                <TextBlock Text="Sin partida anterior" Style="{StaticResource EmptyStateTitleStyle}" />
+                <TextBlock Style="{StaticResource EmptyStateBodyStyle}"
+                           Text="Cuando termines una partida, aquí verás el resultado, el marcador y a los diez jugadores para marcarlos." />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Cargando sin nada que enseñar todavía -->
+        <StackPanel Grid.Row="1" Spacing="14" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Margin="0,0,0,60"
+                    Visibility="{x:Bind local:LastMatchPage.LoadingVisibility(ViewModel.TableVisibility, ViewModel.IsBusy), Mode=OneWay}">
+            <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="28" Height="28" />
+            <TextBlock Text="Buscando la última partida…" Style="{StaticResource EmptyStateBodyStyle}" />
+        </StackPanel>
+
+        <!-- Aviso de "copiado": píldora de cristal abajo, entra subiendo. -->
+        <Border x:Name="CopyToast" Grid.Row="1" Visibility="Collapsed"
+                HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,26"
+                Padding="7,7,18,7" CornerRadius="999"
+                Background="{StaticResource GlassStrongBrush}"
+                BorderBrush="{StaticResource GlassStrokeStrongBrush}" BorderThickness="1">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <Border Width="24" Height="24" CornerRadius="12" Background="{StaticResource StatGoodBrush}">
+                    <FontIcon Glyph="&#xE73E;" FontSize="12" Foreground="{StaticResource TextOnLightBrush}" />
+                </Border>
+                <TextBlock x:Name="CopyToastText" VerticalAlignment="Center" MaxWidth="320"
+                           FontWeight="SemiBold" Foreground="{StaticResource TextHiBrush}"
+                           TextTrimming="CharacterEllipsis"
+                           AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+        </Border>
     </Grid>
 </Page>
