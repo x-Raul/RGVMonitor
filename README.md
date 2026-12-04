@@ -79,8 +79,8 @@ Súbela antes de cada publicación.
 Para publicar una versión en GitHub, sube un tag con el mismo número:
 
 ```powershell
-git tag v1.1.0
-git push origin v1.1.0
+git tag v2.1.0
+git push origin v2.1.0
 ```
 
 El workflow `release.yml` compila el ejecutable portable y crea la release con
