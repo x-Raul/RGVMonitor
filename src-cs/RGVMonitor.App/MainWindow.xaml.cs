@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Windows.Foundation;
+using RGVMonitor.App.Demo;
 using RGVMonitor.App.ViewModels;
 using RGVMonitor.Core;
 using RGVMonitor.Core.Overlay;
@@ -42,6 +43,25 @@ public sealed partial class MainWindow : Window
             ViewModel.MatchFound -= OnMatchFound;
             _sounds.Dispose();
         };
+
+        // Modo demo (--demo / RGV_DEMO=1): Ctrl+Shift+D recorre reposo → cola →
+        // selección de agente → partida en la pestaña Partida.
+        if (DemoMode.IsEnabled && Content is UIElement root)
+        {
+            Title += " · DEMO";
+            var cycleDemo = new KeyboardAccelerator
+            {
+                Key = Windows.System.VirtualKey.D,
+                Modifiers = Windows.System.VirtualKeyModifiers.Control | Windows.System.VirtualKeyModifiers.Shift,
+            };
+            cycleDemo.Invoked += (_, args) =>
+            {
+                args.Handled = true;
+                ViewModel.CycleDemoState();
+            };
+            root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+            root.KeyboardAccelerators.Add(cycleDemo);
+        }
 
         ContentFrame.Navigate(typeof(MatchPage), ViewModel);
         foreach (var item in NavRail.Items.OfType<ListViewItem>())

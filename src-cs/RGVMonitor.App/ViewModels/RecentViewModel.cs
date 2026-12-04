@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using RGVMonitor.App.Demo;
 using RGVMonitor.Core.Models;
 
 namespace RGVMonitor.App.ViewModels;
@@ -31,6 +32,7 @@ public partial class RecentViewModel : ObservableObject
     private async Task Search()
     {
         Matches.Clear();
+        if (DemoMode.IsEnabled) { await SearchDemoAsync(); return; }
         if (_services is null) { Status = "Aún no conectado a VALORANT."; return; }
 
         var q = Query?.Trim();

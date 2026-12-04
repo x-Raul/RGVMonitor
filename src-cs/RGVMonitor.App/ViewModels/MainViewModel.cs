@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
+using RGVMonitor.App.Demo;
 using RGVMonitor.Core;
 using RGVMonitor.Core.Content;
 using RGVMonitor.Core.Models;
@@ -176,6 +177,7 @@ public partial class MainViewModel : ObservableObject
 
     public Task InitializeAsync()
     {
+        if (DemoMode.IsEnabled) return StartDemoAsync(); // sin conexión con VALORANT
         _cts = new CancellationTokenSource();
         _ = SuperviseAsync(_cts.Token); // bucle de conexión/reconexión en segundo plano
         return Task.CompletedTask;
@@ -378,6 +380,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task Refresh()
     {
+        if (DemoMode.IsEnabled) { await RefreshDemoAsync(); return; }
         if (_services is null) return;
         var state = await _services.GameState.GetCurrentStateAsync();
         await RefreshAsync(state);
@@ -549,6 +552,8 @@ public partial class MainViewModel : ObservableObject
     /// Guarda (o borra, si todo va vacío) la marca/nota de un jugador y refresca su fila.
     public void SaveNote(PlayerRowViewModel row, string tag, string note)
     {
+        if (DemoMode.IsEnabled) { SaveDemoNote(row, tag, note); return; }
+
         // Guardamos el nombre limpio; si está oculto y no lo conocemos, conservamos el previo.
         var name = !string.IsNullOrWhiteSpace(row.StoredName)
             ? row.StoredName
@@ -580,7 +585,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     /// Nota actual de un jugador (para precargar el diálogo de edición).
-    public PlayerNote? GetNote(string puuid) => _notes.Get(puuid);
+    public PlayerNote? GetNote(string puuid) => DemoMode.IsEnabled ? DemoData.GetNote(puuid) : _notes.Get(puuid);
 
     // Guarda los jugadores de cualquier partida en curso que tenga un id estable.
     private void RecordEncounters(string state, List<PlayerData> list, string? selfTeam, bool isRanked,
