@@ -54,8 +54,7 @@ public partial class PlayerRowViewModel : ObservableObject
         RrCaption = string.IsNullOrEmpty(rrToUp) ? Rr : $"{Rr} · {rrToUp}";
         var oneWinAway = RankProgress.IsOneWinAway(data.Rank.Tier, data.Rank.Rr);
         RankUpVisibility = oneWinAway ? Visibility.Visible : Visibility.Collapsed;
-        RrCaptionBrush = (Brush)Application.Current.Resources[
-            oneWinAway ? "RankUpBrush" : "TextFillColorSecondaryBrush"];
+        RrCaptionBrush = Resource(oneWinAway ? "RankUpBrush" : "TextMidBrush");
 
         KdBrush = StatBrushes.Kd(data.Stats.Kd);
         HsBrush = StatBrushes.Hs(data.Stats.HsPercent);
@@ -71,14 +70,36 @@ public partial class PlayerRowViewModel : ObservableObject
         if (!string.IsNullOrEmpty(peakIcon))
             PeakIcon = new BitmapImage(new System.Uri(peakIcon));
 
-        TeamBrush = new SolidColorBrush(
-            isAlly ? Color.FromArgb(255, 76, 151, 237) : Color.FromArgb(255, 238, 77, 77));
+        IsSelf = isSelf;
+        IsParty = isParty;
+        TeamBrush = Resource(isAlly ? "AllyBrush" : "EnemyBrush");
+
+        // Aro del avatar: el color de su equipo; el tuyo, en amarillo.
+        AvatarRingBrush = isSelf ? Resource("SelfBrush") : TeamBrush;
 
         // Resaltado de fila: tú (amarillo), tu party (verde), resto transparente.
         RowBackground = new SolidColorBrush(
-            isSelf ? Color.FromArgb(48, 235, 215, 60)
-            : isParty ? Color.FromArgb(40, 70, 200, 110)
+            isSelf ? Color.FromArgb(40, 235, 215, 60)
+            : isParty ? Color.FromArgb(34, 70, 200, 110)
             : Color.FromArgb(0, 0, 0, 0));
+
+        // Luz que entra por la izquierda en tu fila y en las de tu grupo.
+        if (isSelf || isParty)
+        {
+            var glow = isSelf ? Color.FromArgb(255, 235, 215, 60) : Color.FromArgb(255, 70, 200, 110);
+            RowGlowBrush = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0.5),
+                EndPoint = new Windows.Foundation.Point(1, 0.5),
+                GradientStops =
+                {
+                    new GradientStop { Color = WithAlpha(glow, isSelf ? (byte)70 : (byte)52), Offset = 0 },
+                    new GradientStop { Color = WithAlpha(glow, isSelf ? (byte)18 : (byte)12), Offset = 0.22 },
+                    new GradientStop { Color = WithAlpha(glow, 0), Offset = 0.5 },
+                },
+            };
+            RowGlowVisibility = Visibility.Visible;
+        }
 
         // Aviso "ya jugué con/contra este" (no para uno mismo).
         if (seen is not null && !isSelf)
@@ -90,24 +111,26 @@ public partial class PlayerRowViewModel : ObservableObject
 
             SeenCount = $"{seen.TimesSeen}×";
             SeenSide = previousSide;
-            SeenSideBrush = (Brush)Application.Current.Resources[seen.LastAlly ? "AllyBrush" : "EnemyBrush"];
+            SeenSideBrush = Resource(seen.LastAlly ? "AllyBrush" : "EnemyBrush");
             SeenWhen = Relative(seen.LastSeen);
             SeenDetail = $"llevaba {seen.LastAgent} ({RankTiers.Name(seen.Rank)})";
 
             // Te tocó hace menos de 48 h: el chip de tiempo se pinta en naranja.
             var recent = seen.LastSeen != DateTimeOffset.MinValue
                          && DateTimeOffset.Now - seen.LastSeen < TimeSpan.FromHours(48);
-            SeenWhenForeground = (Brush)Application.Current.Resources[
-                recent ? "RecentSeenBrush" : "TextFillColorSecondaryBrush"];
-            SeenWhenBackground = (Brush)Application.Current.Resources[
-                recent ? "RecentSeenFillBrush" : "SubtleFillColorSecondaryBrush"];
+            SeenWhenForeground = Resource(recent ? "RecentSeenBrush" : "TextMidBrush");
+            SeenWhenBackground = Resource(recent ? "RecentSeenFillBrush" : "GlassInsetBrush");
             SeenWhenBorder = recent
-                ? (Brush)Application.Current.Resources["RecentSeenBrush"]
-                : new SolidColorBrush(Colors.Transparent);
+                ? Resource("RecentSeenBrush")
+                : Resource("GlassStrokeBrush");
         }
 
         ApplyNote(note);
     }
+
+    private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
+
+    private static Color WithAlpha(Color c, byte alpha) => Color.FromArgb(alpha, c.R, c.G, c.B);
 
     /// Refresca el chip de etiqueta + nota (se llama también tras editar en el diálogo).
     public void ApplyNote(PlayerNote? note)
@@ -169,6 +192,21 @@ public partial class PlayerRowViewModel : ObservableObject
     public ImageSource? PeakIcon { get; }
     public Brush TeamBrush { get; }
     public Brush RowBackground { get; }
+    public bool IsSelf { get; }
+    public bool IsParty { get; }
+    /// Aro fino alrededor del agente (color del equipo; amarillo si eres tú).
+    public Brush AvatarRingBrush { get; }
+    /// Degradado que entra por la izquierda en tu fila y en las de tu grupo.
+    public Brush? RowGlowBrush { get; }
+    public Visibility RowGlowVisibility { get; } = Visibility.Collapsed;
+
+    /// Primer enemigo de la lista con aliados encima: su fila lleva el separador "VS".
+    /// Lo marca MainViewModel al rellenar la tabla.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DividerVisibility))]
+    private bool _isFirstEnemy;
+
+    public Visibility DividerVisibility => IsFirstEnemy ? Visibility.Visible : Visibility.Collapsed;
     // Observables: al guardar una etiqueta se re-renderiza la fila y con enlaces
     // OneTime el aviso "ya jugué" se quedaba en blanco.
     [ObservableProperty] private string _seenText = "";

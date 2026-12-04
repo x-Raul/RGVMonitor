@@ -167,12 +167,42 @@ public partial class MainViewModel : ObservableObject
     public Visibility AllySummaryVisibility => AllySummary is null ? Visibility.Collapsed : Visibility.Visible;
     public Visibility EnemySummaryVisibility => EnemySummary is null ? Visibility.Collapsed : Visibility.Visible;
 
+    // ───── Título de la pestaña Partida (solo presentación) ─────
+
+    /// "En partida", "Selección de agente", "Buscando partida", "En el lobby" o
+    /// "Esperando a VALORANT". Durante una carga conserva el anterior (no parpadea).
+    [ObservableProperty]
+    private string _stateTitle = "Esperando a VALORANT";
+
+    partial void OnIsBusyChanged(bool value) => UpdateStateTitle();
+    partial void OnIsQueueingChanged(bool value) => UpdateStateTitle();
+    partial void OnIsLiveChanged(bool value) => UpdateStateTitle();
+    partial void OnStatusChanged(string value) => UpdateStateTitle();
+
+    private void UpdateStateTitle()
+    {
+        if (IsBusy) return;
+        StateTitle = IsLive ? (EnemySummary is not null ? "En partida" : "Selección de agente")
+            : IsQueueing ? "Buscando partida"
+            : _services is not null || DemoMode.IsEnabled ? "En el lobby"
+            : "Esperando a VALORANT";
+    }
+
+    /// Separador "VS" de la tabla: lo lleva el primer enemigo cuando hay aliados encima.
+    private void MarkFirstEnemy()
+    {
+        for (var i = 0; i < Players.Count; i++)
+            Players[i].IsFirstEnemy = i > 0 && !Players[i].IsAlly && Players[i - 1].IsAlly;
+    }
+
     public MainViewModel(DispatcherQueue dispatcher)
     {
         _dispatcher = dispatcher;
         LastMatchVm = new LastMatchViewModel(_notes);
         LastMatchVm.HistoryUpdated += () =>
             _dispatcher.TryEnqueue(async () => await RefreshCurrentAsync());
+        // Vale para la carga real y para la demo: las dos rellenan Players con aliados primero.
+        Players.CollectionChanged += (_, _) => MarkFirstEnemy();
     }
 
     public Task InitializeAsync()
@@ -246,6 +276,7 @@ public partial class MainViewModel : ObservableObject
                 _historySync = null;
                 _services = null;
                 _loadedState = "";
+                UpdateStateTitle(); // sin conexión: "Esperando a VALORANT"
                 _lastQueue = null;
                 UpdateQueueUi();
                 SkinsVm.UpdateServices(null);

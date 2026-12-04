@@ -12,6 +12,8 @@ public sealed class TeamSummaryViewModel
     {
         Title = isAlly ? "Aliados" : "Enemigos";
         PlayerCount = $"{avg.Players} jug.";
+        // Antetítulo del marcador (estilo Eyebrow: va en mayúsculas en el texto).
+        Eyebrow = $"{Title.ToUpperInvariant()} · {avg.Players} JUG.";
         TeamBrush = (Brush)Application.Current.Resources[isAlly ? "AllyBrush" : "EnemyBrush"];
         RankName = avg.Tier is int tier ? RankTiers.Name(tier) : "Sin rango";
         if (!string.IsNullOrEmpty(rankIcon))
@@ -27,6 +29,8 @@ public sealed class TeamSummaryViewModel
 
     public string Title { get; }
     public string PlayerCount { get; }
+    /// "ALIADOS · 5 JUG.".
+    public string Eyebrow { get; }
     public Brush TeamBrush { get; }
     public string RankName { get; }
     public ImageSource? RankIcon { get; }
