@@ -3,8 +3,8 @@ using Microsoft.UI.Xaml.Media;
 
 namespace RGVMonitor.App.ViewModels;
 
-/// Colorea una estadística: verde si es buena, rojo si es mala y el color de texto
-/// normal si está en la media o no hay dato. Los pinceles salen de App.xaml.
+/// Colorea una estadística: verde si es buena, rojo si es mala y el blanco frío del
+/// texto principal si está en la media o no hay dato. Los pinceles salen de App.xaml.
 public static class StatBrushes
 {
     public static Brush Kd(double? kd) => For(kd, good: 1.2, bad: 0.85);
@@ -13,10 +13,10 @@ public static class StatBrushes
 
     public static Brush For(double? value, double good, double bad)
     {
-        var key = value is not double v ? "TextFillColorPrimaryBrush"
+        var key = value is not double v ? "TextHiBrush"
                 : v >= good ? "StatGoodBrush"
                 : v < bad ? "StatBadBrush"
-                : "TextFillColorPrimaryBrush";
+                : "TextHiBrush";
         return (Brush)Application.Current.Resources[key];
     }
 }
