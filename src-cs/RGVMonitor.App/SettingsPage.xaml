@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Configuración: consola de ajustes. Tarjeta "Acerca de" con el logo (respira y le
+  cruza un destello de vez en cuando) y tarjeta de historial con los recuentos y las
+  acciones de copia de seguridad.
+-->
 <Page
     x:Class="RGVMonitor.App.SettingsPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
@@ -7,138 +12,222 @@
 
     <Page.Resources>
         <Style x:Key="SettingRowStyle" TargetType="Grid">
-            <Setter Property="Padding" Value="20,16" />
+            <Setter Property="Padding" Value="24,16" />
             <Setter Property="ColumnSpacing" Value="16" />
         </Style>
         <Style x:Key="SettingTitleStyle" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14" />
             <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource TextHiBrush}" />
         </Style>
         <Style x:Key="SettingDescriptionStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="12.5" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextMidBrush}" />
         </Style>
-        <Style x:Key="SectionHeaderStyle" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Margin" Value="2,8,0,0" />
+        <!-- Pozo del icono de cada acción. -->
+        <Style x:Key="IconWellStyle" TargetType="Border">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="Background" Value="{StaticResource GlassInsetBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="RowIconStyle" TargetType="FontIcon">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="Foreground" Value="{StaticResource TextHiBrush}" />
+        </Style>
+        <!-- Contadores grandes del historial. -->
+        <Style x:Key="CounterTileStyle" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource GlassInsetBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="18,12,18,14" />
+        </Style>
+        <Style x:Key="CounterFigureStyle" TargetType="TextBlock" BasedOn="{StaticResource BigFigureTextStyle}">
+            <Setter Property="FontSize" Value="40" />
+            <Setter Property="Foreground" Value="{StaticResource TextHiBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style x:Key="CounterLabelStyle" TargetType="TextBlock" BasedOn="{StaticResource EyebrowTextStyle}">
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
     </Page.Resources>
 
     <ScrollViewer>
-        <StackPanel Padding="28,20,28,24" Spacing="10" MaxWidth="820" HorizontalAlignment="Left">
-            <StackPanel.ChildrenTransitions>
-                <TransitionCollection>
-                    <EntranceThemeTransition FromVerticalOffset="16" IsStaggeringEnabled="True" />
-                </TransitionCollection>
-            </StackPanel.ChildrenTransitions>
+        <StackPanel Padding="32,22,32,32" Spacing="16" MaxWidth="924" HorizontalAlignment="Left">
 
-            <TextBlock Text="Configuración" Style="{StaticResource PageTitleStyle}" Margin="0,0,0,6" />
+            <StackPanel Spacing="4" local:Motion.Reveal="0">
+                <TextBlock Text="Configuración" Style="{StaticResource HeroTitleStyle}" />
+                <TextBlock Text="Versión de la app y copia de seguridad de tu historial de jugadores."
+                           Style="{StaticResource PageSubtitleStyle}" />
+            </StackPanel>
 
             <!-- Acerca de -->
-            <TextBlock Text="Acerca de" Style="{StaticResource SectionHeaderStyle}" />
-            <Border Style="{StaticResource SurfaceCardStyle}">
-                <Grid Style="{StaticResource SettingRowStyle}" Padding="20">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <local:AppLogo Width="56" Height="56" VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="RG Valorant Monitor" FontSize="18" FontWeight="SemiBold" />
-                        <TextBlock x:Name="VersionLine" FontSize="13" />
-                        <TextBlock x:Name="BuildLine" Style="{StaticResource SettingDescriptionStyle}"
-                                   IsTextSelectionEnabled="True" FontFamily="Consolas" />
-                    </StackPanel>
-                    <Button Grid.Column="2" VerticalAlignment="Center" Click="CopyVersion_Click"
-                            ToolTipService.ToolTip="Copia la versión completa, para reportar un fallo">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE8C8;" FontSize="14" />
-                            <TextBlock x:Name="CopyVersionLabel" Text="Copiar versión" />
+            <Border Style="{StaticResource GlassCardStyle}" local:Motion.Reveal="80">
+                <Grid>
+                    <Border Background="{StaticResource GlassSheenBrush}" CornerRadius="16" IsHitTestVisible="False" />
+                    <Grid Padding="24,22" ColumnSpacing="24">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="LogoStage" Width="92" Height="92" VerticalAlignment="Center">
+                            <local:AppLogo />
+                            <!-- Destello diagonal con la misma forma que el logo. -->
+                            <Rectangle RadiusX="21.6" RadiusY="21.6" IsHitTestVisible="False">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <LinearGradientBrush.RelativeTransform>
+                                            <TranslateTransform x:Name="SweepShift" X="-1.2" />
+                                        </LinearGradientBrush.RelativeTransform>
+                                        <GradientStop Color="#00FFFFFF" Offset="0.32" />
+                                        <GradientStop Color="#30FFFFFF" Offset="0.5" />
+                                        <GradientStop Color="#00FFFFFF" Offset="0.68" />
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                        </Grid>
+                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="RG Valorant Monitor" FontFamily="{StaticResource DisplayFontFamily}"
+                                       FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextMidBrush}" />
+                            <TextBlock x:Name="VersionLine" FontFamily="{StaticResource DisplayFontFamily}"
+                                       FontSize="32" FontWeight="SemiBold" FontStretch="SemiCondensed"
+                                       CharacterSpacing="-10" Foreground="{StaticResource TextHiBrush}" />
+                            <TextBlock x:Name="BuildLine" FontFamily="Consolas" FontSize="12" Margin="0,4,0,0"
+                                       Foreground="{StaticResource TextLoBrush}" TextWrapping="Wrap"
+                                       IsTextSelectionEnabled="True" />
                         </StackPanel>
-                    </Button>
+                        <Button Grid.Column="2" Style="{StaticResource GhostButtonStyle}" Click="CopyVersion_Click"
+                                ToolTipService.ToolTip="Copia la versión completa, para reportar un fallo"
+                                local:Motion.PressFeedback="True">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <FontIcon x:Name="CopyVersionIcon" Glyph="&#xE8C8;" FontSize="14" />
+                                <TextBlock x:Name="CopyVersionLabel" Text="Copiar versión" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
                 </Grid>
             </Border>
 
             <!-- Historial -->
-            <TextBlock Text="Historial de jugadores" Style="{StaticResource SectionHeaderStyle}" />
-            <Border Style="{StaticResource SurfaceCardStyle}">
-                <StackPanel>
-                    <Grid Style="{StaticResource SettingRowStyle}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE716;" FontSize="20" VerticalAlignment="Center"
-                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Text="Lo que hay guardado" Style="{StaticResource SettingTitleStyle}" />
-                            <TextBlock x:Name="CountsText" Style="{StaticResource SettingDescriptionStyle}" />
-                        </StackPanel>
-                    </Grid>
+            <Border Style="{StaticResource GlassCardStyle}" local:Motion.Reveal="160">
+                <Grid>
+                    <Border Background="{StaticResource GlassSheenBrush}" CornerRadius="16" IsHitTestVisible="False" />
+                    <StackPanel>
+                        <Grid Padding="24,20,24,4" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="HISTORIAL DE JUGADORES" Style="{StaticResource EyebrowTextStyle}" />
+                                <TextBlock Text="Lo que hay guardado" Style="{StaticResource SettingTitleStyle}" FontSize="16" />
+                            </StackPanel>
+                            <ProgressRing x:Name="BusyRing" Grid.Column="1" Width="18" Height="18"
+                                          IsActive="False" VerticalAlignment="Center" />
+                        </Grid>
 
-                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                        <Grid x:Name="CountersPanel" Padding="24,12,24,6" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource CounterTileStyle}">
+                                <StackPanel>
+                                    <TextBlock x:Name="PlayersFigure" Text="0" Style="{StaticResource CounterFigureStyle}" />
+                                    <TextBlock Text="JUGADORES" Style="{StaticResource CounterLabelStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Style="{StaticResource CounterTileStyle}">
+                                <StackPanel>
+                                    <TextBlock x:Name="EncountersFigure" Text="0" Style="{StaticResource CounterFigureStyle}" />
+                                    <TextBlock Text="ENCUENTROS" Style="{StaticResource CounterLabelStyle}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource CounterTileStyle}">
+                                <StackPanel>
+                                    <TextBlock x:Name="NotesFigure" Text="0" Style="{StaticResource CounterFigureStyle}" />
+                                    <TextBlock Text="NOTAS" Style="{StaticResource CounterLabelStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <TextBlock x:Name="CountsText" Margin="24,4,24,0" Style="{StaticResource SettingDescriptionStyle}"
+                                   Visibility="Collapsed" />
 
-                    <Grid Style="{StaticResource SettingRowStyle}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xEDE1;" FontSize="20" VerticalAlignment="Center"
-                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Text="Exportar historial" Style="{StaticResource SettingTitleStyle}" />
-                            <TextBlock Style="{StaticResource SettingDescriptionStyle}"
-                                       Text="Guarda en un .zip los jugadores con los que has jugado, sus encuentros y tus notas. Sirve de copia de seguridad o para llevarlo a otro PC." />
-                        </StackPanel>
-                        <Button x:Name="ExportButton" Grid.Column="2" VerticalAlignment="Center"
-                                Content="Exportar…" Click="Export_Click" MinWidth="110" />
-                    </Grid>
+                        <Border Height="1" Margin="0,16,0,0" Background="{StaticResource HairlineBrush}" />
 
-                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                        <Grid Style="{StaticResource SettingRowStyle}" local:Motion.Reveal="240">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource IconWellStyle}">
+                                <FontIcon Glyph="&#xEDE1;" Style="{StaticResource RowIconStyle}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Exportar historial" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Style="{StaticResource SettingDescriptionStyle}"
+                                           Text="Guarda en un .zip los jugadores con los que has jugado, sus encuentros y tus notas. Sirve de copia de seguridad o para llevarlo a otro PC." />
+                            </StackPanel>
+                            <Button x:Name="ExportButton" Grid.Column="2" Style="{StaticResource PrimaryButtonStyle}"
+                                    Content="Exportar…" Click="Export_Click" MinWidth="124"
+                                    local:Motion.PressFeedback="True" />
+                        </Grid>
 
-                    <Grid Style="{StaticResource SettingRowStyle}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE8B5;" FontSize="20" VerticalAlignment="Center"
-                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Text="Importar historial" Style="{StaticResource SettingTitleStyle}" />
-                            <TextBlock Style="{StaticResource SettingDescriptionStyle}"
-                                       Text="Añade a tu historial lo que traiga una copia exportada. No borra ni reemplaza nada: los encuentros repetidos se ignoran y, de cada nota, se queda la más reciente. Antes de importar se guarda una copia automática de lo que tienes ahora." />
-                        </StackPanel>
-                        <Button x:Name="ImportButton" Grid.Column="2" VerticalAlignment="Center"
-                                Content="Importar…" Click="Import_Click" MinWidth="110" />
-                    </Grid>
+                        <Border Height="1" Margin="24,0" Background="{StaticResource HairlineBrush}" />
 
-                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                        <Grid Style="{StaticResource SettingRowStyle}" local:Motion.Reveal="290">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource IconWellStyle}">
+                                <FontIcon Glyph="&#xE8B5;" Style="{StaticResource RowIconStyle}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Importar historial" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock Style="{StaticResource SettingDescriptionStyle}"
+                                           Text="Añade a tu historial lo que traiga una copia exportada. No borra ni reemplaza nada: los encuentros repetidos se ignoran y, de cada nota, se queda la más reciente. Antes de importar se guarda una copia automática de lo que tienes ahora." />
+                            </StackPanel>
+                            <Button x:Name="ImportButton" Grid.Column="2" Style="{StaticResource GhostButtonStyle}"
+                                    Content="Importar…" Click="Import_Click" MinWidth="124"
+                                    local:Motion.PressFeedback="True" />
+                        </Grid>
 
-                    <Grid Style="{StaticResource SettingRowStyle}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <FontIcon Glyph="&#xE838;" FontSize="20" VerticalAlignment="Center"
-                                  Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Text="Carpeta de datos" Style="{StaticResource SettingTitleStyle}" />
-                            <TextBlock x:Name="DataFolderText" Style="{StaticResource SettingDescriptionStyle}"
-                                       IsTextSelectionEnabled="True" />
-                        </StackPanel>
-                        <Button Grid.Column="2" VerticalAlignment="Center"
-                                Content="Abrir carpeta" Click="OpenFolder_Click" MinWidth="110" />
-                    </Grid>
-                </StackPanel>
+                        <Border Height="1" Margin="24,0" Background="{StaticResource HairlineBrush}" />
+
+                        <Grid Style="{StaticResource SettingRowStyle}" Padding="24,16,24,20" local:Motion.Reveal="340">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource IconWellStyle}">
+                                <FontIcon Glyph="&#xE838;" Style="{StaticResource RowIconStyle}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="Carpeta de datos" Style="{StaticResource SettingTitleStyle}" />
+                                <TextBlock x:Name="DataFolderText" Style="{StaticResource SettingDescriptionStyle}"
+                                           FontFamily="Consolas" FontSize="12" IsTextSelectionEnabled="True" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource GhostButtonStyle}"
+                                    Content="Abrir carpeta" Click="OpenFolder_Click" MinWidth="124"
+                                    local:Motion.PressFeedback="True" />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
             </Border>
 
-            <InfoBar x:Name="ResultBar" IsClosable="True" IsOpen="False" Margin="0,4,0,0" />
+            <InfoBar x:Name="ResultBar" IsClosable="True" IsOpen="False" CornerRadius="12" />
         </StackPanel>
     </ScrollViewer>
 </Page>

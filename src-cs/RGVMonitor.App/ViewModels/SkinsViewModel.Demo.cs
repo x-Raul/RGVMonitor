@@ -23,13 +23,14 @@ public partial class SkinsViewModel
             var list = new List<PlayerSkins>();
             if (puuids.Count > 0)
             {
+                IsLoading = true;
+                Status = "Cargando skins…";
                 var catalog = await DemoData.CatalogAsync();
                 var skins = await DemoData.SkinsByNameAsync();
                 list = DemoData.Skins(puuids, catalog, skins);
             }
 
-            Rows.Clear();
-            foreach (var r in list) Rows.Add(new SkinRowViewModel(r));
+            Fill(list);
             _loadedSig = matchSig;
             Status = list.Count > 0
                 ? $"{list.Count} jugadores · Vandal / Phantom / Sheriff"
@@ -41,6 +42,7 @@ public partial class SkinsViewModel
         }
         finally
         {
+            IsLoading = false;
             _loadLock.Release();
         }
     }

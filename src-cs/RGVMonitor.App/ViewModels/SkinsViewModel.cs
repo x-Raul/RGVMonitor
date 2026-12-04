@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,7 +18,16 @@ public partial class SkinsViewModel : ObservableObject
     [ObservableProperty]
     private string _status = "Cargando skins…";
 
+    /// Hay una carga en curso (el tablero muestra el indicador de carga).
+    [ObservableProperty]
+    private bool _isLoading;
+
+    /// Todos los jugadores (aliados primero). MainViewModel la lee para los avisos de "sin skin".
     public ObservableCollection<SkinRowViewModel> Rows { get; } = new();
+
+    /// Las mismas filas separadas por equipo, para las dos columnas del tablero.
+    public ObservableCollection<SkinRowViewModel> AllyRows { get; } = new();
+    public ObservableCollection<SkinRowViewModel> EnemyRows { get; } = new();
 
     public SkinsViewModel(RGVMonitorServices? services) => _services = services;
 
@@ -46,9 +56,10 @@ public partial class SkinsViewModel : ObservableObject
             if (matchSig.Length > 0 && matchSig == _loadedSig && Rows.Count > 0)
                 return;
 
+            IsLoading = true;
+            Status = "Cargando skins…";
             var list = await _services.Skins.BuildAsync(_services.Auth.Puuid);
-            Rows.Clear();
-            foreach (var r in list) Rows.Add(new SkinRowViewModel(r));
+            Fill(list);
             _loadedSig = matchSig;
             Status = list.Count > 0
                 ? $"{list.Count} jugadores · Vandal / Phantom / Sheriff"
@@ -60,7 +71,22 @@ public partial class SkinsViewModel : ObservableObject
         }
         finally
         {
+            IsLoading = false;
             _loadLock.Release();
+        }
+    }
+
+    // Rellena Rows y, a la vez, las columnas de aliados y enemigos.
+    private void Fill(IEnumerable<PlayerSkins> list)
+    {
+        Rows.Clear();
+        AllyRows.Clear();
+        EnemyRows.Clear();
+        foreach (var r in list)
+        {
+            var row = new SkinRowViewModel(r);
+            Rows.Add(row);
+            (row.IsAlly ? AllyRows : EnemyRows).Add(row);
         }
     }
 }
