@@ -27,6 +27,7 @@ public class EncounterRowViewModel
         Ago = RecentMatchViewModel.Ago(e.When);
         SideBrush = (Brush)Application.Current.Resources[e.Ally ? "AllyBrush" : "EnemyBrush"];
         SideTintBrush = (Brush)Application.Current.Resources[e.Ally ? "AllyTintBrush" : "EnemyTintBrush"];
+        SideStrokeBrush = (Brush)Application.Current.Resources[e.Ally ? "AllyStrokeBrush" : "EnemyStrokeBrush"];
     }
 
     public string When { get; }
@@ -42,6 +43,7 @@ public class EncounterRowViewModel
     /// Azul aliado / rojo enemigo, y su tinte para el fondo del chip.
     public Brush SideBrush { get; }
     public Brush SideTintBrush { get; }
+    public Brush SideStrokeBrush { get; }
     /// Tramos de la línea de tiempo por encima y por debajo del punto (el primero
     /// no tiene tramo de arriba y el último no tiene el de abajo).
     public Visibility RailTopVisibility { get; internal set; } = Visibility.Visible;

@@ -222,14 +222,15 @@
                     </Border>
 
                     <!-- Buscando partida desde el lobby: tipo de cola y tiempo que llevas. -->
-                    <Border Padding="10,3,12,4" CornerRadius="14" VerticalAlignment="Center"
+                    <Border Height="27" Padding="10,0,12,0" CornerRadius="14" VerticalAlignment="Center"
                             Background="#24E3B341" BorderBrush="#66E3B341" BorderThickness="1"
                             Visibility="{x:Bind ViewModel.QueueVisibility, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal" Spacing="9">
                             <TextBlock Text="{x:Bind ViewModel.QueueLabel, Mode=OneWay}" FontSize="12"
-                                       VerticalAlignment="Center" Foreground="{StaticResource TextHiBrush}" />
+                                       VerticalAlignment="Center" Foreground="{StaticResource TextHiBrush}"
+                                       TextLineBounds="Tight" />
                             <TextBlock Text="{x:Bind ViewModel.QueueElapsed, Mode=OneWay}" FontSize="15"
-                                       Style="{StaticResource FigureTextStyle}"
+                                       Style="{StaticResource FigureTextStyle}" TextLineBounds="Tight"
                                        Foreground="{x:Bind ViewModel.QueueTimeBrush, Mode=OneWay}" />
                         </StackPanel>
                     </Border>
@@ -566,7 +567,7 @@
                                      Fill="#0FEE4D4D" />
                             <TextBlock Text="?" FontFamily="{StaticResource DisplayFontFamily}" FontSize="24"
                                        FontWeight="SemiBold" Foreground="{StaticResource TextMidBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" TextLineBounds="Tight" />
                         </Grid>
                     </Grid>
                 </Grid>

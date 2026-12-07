@@ -75,10 +75,13 @@
             </Setter>
         </Style>
 
-        <!-- Chip Aliado / Enemigo de la línea de tiempo. -->
+        <!-- Chip Aliado / Enemigo de la línea de tiempo. Altura fija y radio = alto/2:
+             con CornerRadius="999" WinUI deforma la píldora en una elipse. -->
         <Style x:Key="SideChipStyle" TargetType="Border">
-            <Setter Property="CornerRadius" Value="999" />
-            <Setter Property="Padding" Value="10,2,10,3" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="8,0,10,0" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
@@ -259,7 +262,7 @@
                                         </StackPanel>
                                     </StackPanel>
 
-                                    <Border Grid.Column="4" Width="32" Height="32" CornerRadius="999"
+                                    <Border Grid.Column="4" Width="32" Height="32" CornerRadius="16"
                                             VerticalAlignment="Center" Background="#0FFFFFFF"
                                             BorderBrush="{StaticResource HairlineBrush}" BorderThickness="1">
                                         <FontIcon Glyph="&#xE70D;" FontSize="11" Tag="Chevron"
@@ -339,9 +342,16 @@
                                                 <TextBlock Grid.Column="3" Text="{x:Bind Agent}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis" />
                                                 <Border Grid.Column="4" Style="{StaticResource SideChipStyle}"
-                                                        Background="{x:Bind SideTintBrush}">
-                                                    <TextBlock Text="{x:Bind AllyText}" FontSize="12" FontWeight="SemiBold"
-                                                               Foreground="{x:Bind SideBrush}" />
+                                                        Background="{x:Bind SideTintBrush}"
+                                                        BorderBrush="{x:Bind SideStrokeBrush}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6"
+                                                                VerticalAlignment="Center">
+                                                        <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                                                                 Fill="{x:Bind SideBrush}" />
+                                                        <TextBlock Text="{x:Bind AllyText}" FontSize="12" FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center" Margin="0,0,0,1"
+                                                                   Foreground="{x:Bind SideBrush}" />
+                                                    </StackPanel>
                                                 </Border>
                                             </Grid>
                                         </DataTemplate>

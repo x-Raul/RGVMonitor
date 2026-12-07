@@ -265,11 +265,12 @@
                             </Ellipse.Fill>
                         </Ellipse>
                         <TextBlock Text="EN COLA" Style="{StaticResource EyebrowTextStyle}"
-                                   FontSize="10.5" Foreground="{StaticResource TextMidBrush}" />
+                                   FontSize="10.5" Foreground="{StaticResource TextMidBrush}"
+                                   TextLineBounds="Tight" />
                         <TextBlock Text="{x:Bind ViewModel.QueueElapsed, Mode=OneWay}"
                                    Foreground="{x:Bind ViewModel.QueueTimeBrush, Mode=OneWay, TargetNullValue={StaticResource TextHiBrush}}"
                                    Style="{StaticResource FigureTextStyle}" FontSize="15"
-                                   Margin="0,0,0,1" />
+                                   TextLineBounds="Tight" />
                     </StackPanel>
                 </Border>
 

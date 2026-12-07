@@ -38,9 +38,13 @@
 
         <!-- Etiqueta "Sin skin" (arma por defecto). -->
         <Style x:Key="NoSkinTagStyle" TargetType="Border">
-            <Setter Property="CornerRadius" Value="999" />
-            <Setter Property="Padding" Value="6,0,6,1" />
+            <!-- Alto fijo y radio = alto/2 (con 999 WinUI lo deforma en elipse). -->
+            <Setter Property="Height" Value="18" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="7,0,7,1" />
             <Setter Property="Background" Value="#1CFFFFFF" />
+            <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>

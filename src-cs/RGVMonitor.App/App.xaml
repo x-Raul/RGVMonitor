@@ -89,6 +89,9 @@
             <!-- Tintes suaves de equipo (fondos de chips, halos, degradados). -->
             <SolidColorBrush x:Key="AllyTintBrush" Color="#264C97ED" />
             <SolidColorBrush x:Key="EnemyTintBrush" Color="#26EE4D4D" />
+            <!-- Bordes finos de los chips de lado (más visibles que el tinte). -->
+            <SolidColorBrush x:Key="AllyStrokeBrush" Color="#594C97ED" />
+            <SolidColorBrush x:Key="EnemyStrokeBrush" Color="#59EE4D4D" />
             <SolidColorBrush x:Key="SelfTintBrush" Color="#24EBD73C" />
             <SolidColorBrush x:Key="PartyTintBrush" Color="#2046C86E" />
             <Color x:Key="AllyColor">#FF4C97ED</Color>

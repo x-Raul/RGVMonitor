@@ -682,7 +682,7 @@
         <!-- Aviso de "copiado": píldora de cristal abajo, entra subiendo. -->
         <Border x:Name="CopyToast" Grid.Row="1" Visibility="Collapsed"
                 HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,26"
-                Padding="7,7,18,7" CornerRadius="999"
+                Height="40" Padding="7,0,18,0" CornerRadius="20"
                 Background="{StaticResource GlassStrongBrush}"
                 BorderBrush="{StaticResource GlassStrokeStrongBrush}" BorderThickness="1">
             <StackPanel Orientation="Horizontal" Spacing="10">
