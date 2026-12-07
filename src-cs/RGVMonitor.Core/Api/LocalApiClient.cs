@@ -31,20 +31,24 @@ public class LocalApiClient : ILocalApiClient
                 using var req = new HttpRequestMessage(method ?? HttpMethod.Get, url);
                 req.Headers.Authorization = AuthenticationHeaderValue.Parse(authHeader);
 
+                var t = StartupTrace.Start();
                 using var resp = await _http.SendAsync(req).ConfigureAwait(false);
                 var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+                StartupTrace.End(t, $"local {(int)resp.StatusCode} {endpoint}");
 
                 if (resp.IsSuccessStatusCode && !IsRpcError(body))
                     return body;
 
                 await Task.Delay(_retryDelay).ConfigureAwait(false);
             }
-            catch (HttpRequestException)
+            catch (HttpRequestException ex)
             {
+                StartupTrace.Mark($"local FALLO {endpoint}: {ex.Message}");
                 await Task.Delay(_retryDelay).ConfigureAwait(false);
             }
             catch (TaskCanceledException)
             {
+                StartupTrace.Mark($"local TIMEOUT {endpoint}");
                 // timeout del HttpClient (puerto local muerto): reintenta o sale.
                 await Task.Delay(_retryDelay).ConfigureAwait(false);
             }

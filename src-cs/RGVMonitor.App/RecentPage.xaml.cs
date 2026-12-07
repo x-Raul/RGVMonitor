@@ -16,7 +16,7 @@ namespace RGVMonitor.App;
 
 public sealed partial class RecentPage : Page
 {
-    public RecentViewModel ViewModel { get; private set; } = new(null);
+    public RecentViewModel ViewModel { get; private set; } = new(() => null);
 
     private Storyboard? _orbit;
     private string _shownState = "";
@@ -35,9 +35,11 @@ public sealed partial class RecentPage : Page
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         base.OnNavigatedTo(e);
-        var services = (e.Parameter as MainViewModel)?.Services;
+        // La conexión se consulta en cada búsqueda: así funciona aunque la pestaña se
+        // abra antes de conectar con VALORANT (p.ej. justo al arrancar la app).
+        var main = e.Parameter as MainViewModel;
         Detach();
-        ViewModel = new RecentViewModel(services);
+        ViewModel = new RecentViewModel(() => main?.Services);
         Attach();
         Bindings.Update();
         UpdateState();

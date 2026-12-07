@@ -34,14 +34,17 @@ public static class SessionBootstrapper
     /// Arranca toda la cadena leyendo VALORANT en vivo. Lanza si el juego no está listo.
     public static async Task<RGVMonitorServices> StartAsync()
     {
+        StartupTrace.Mark("bootstrap: inicio");
         var lockfile = LockfileReader.Read();
         var region = LogParser.ReadRegion();
         var version = LogParser.ReadVersion();
+        StartupTrace.Mark("bootstrap: lockfile y log leídos");
 
         var localHttp = InsecureHttpClientFactory.Create();
         var local = new LocalApiClient(localHttp, lockfile, TimeSpan.FromSeconds(1));
         var entitlements = await new EntitlementsClient(local).GetAsync();
 
+        StartupTrace.Mark("bootstrap: entitlements OK");
         var auth = ValorantSession.BuildAuthContext(entitlements, region, version);
 
         var apiHttp = InsecureHttpClientFactory.Create();
@@ -58,6 +61,7 @@ public static class SessionBootstrapper
 
         var seasonId = await new ContentService(api, region.Pd).GetActiveSeasonIdAsync();
 
+        StartupTrace.Mark("bootstrap: season activa OK");
         var coregame = new CoregameService(api);
         var pregame = new PregameService(api);
         var names = new NamesService(api);
@@ -68,7 +72,7 @@ public static class SessionBootstrapper
             coregame, pregame, names, rank,
             new StatsService(api), seasonId, party);
 
-        var valApi = new ValApiContent();
+        var valApi = ValApiContent.Shared;
         var skins = new SkinsService(
             coregame, pregame, names, new LoadoutService(api), valApi);
 

@@ -63,6 +63,9 @@ public partial class MainViewModel : ObservableObject
     /// Servicios listos tras conectar (los usa la pestaña de Skins).
     public RGVMonitorServices? Services => _services;
 
+    /// Se conecta (servicios nuevos) o se pierde la conexión (null). Hilo de UI.
+    public event Action<RGVMonitorServices?>? ServicesChanged;
+
     /// Se dispara cuando aparece por primera vez en la selección/partida un aliado
     /// que ya tenía una de las etiquetas de riesgo guardadas.
     public event Action<int>? TaggedAlliesDetected;
@@ -209,6 +212,8 @@ public partial class MainViewModel : ObservableObject
     {
         if (DemoMode.IsEnabled) return StartDemoAsync(); // sin conexión con VALORANT
         _cts = new CancellationTokenSource();
+        StartupTrace.Mark("app: InitializeAsync");
+        _ = EnsureContentAsync(); // iconos de valorant-api mientras se conecta
         _ = SuperviseAsync(_cts.Token); // bucle de conexión/reconexión en segundo plano
         return Task.CompletedTask;
     }
@@ -230,10 +235,15 @@ public partial class MainViewModel : ObservableObject
                 // El arranque hace lecturas de archivo (lockfile/log) síncronas: fuera del
                 // hilo de UI para no trabar la ventana mientras el juego no está listo.
                 services = await Task.Run(SessionBootstrapper.StartAsync, ct);
+                StartupTrace.Mark("app: bootstrap terminado");
 
-                await EnsureContentAsync(services);
+                await EnsureContentAsync();
+                StartupTrace.Mark("app: iconos listos -> conexión disponible");
 
                 _services = services;
+                // Partida anterior se recarga sola si se abrió antes de conectar.
+                LastMatchVm.UpdateServices(services);
+                ServicesChanged?.Invoke(services);
                 new LastAccountStore().Save(services.Auth.Puuid);
                 _loadedState = "";
                 SkinsVm.UpdateServices(services);
@@ -243,7 +253,9 @@ public partial class MainViewModel : ObservableObject
                 if (Overlay.IsEnabled) EnsureHistorySynced();
 
                 var state = await services.GameState.GetCurrentStateAsync();
-                await RefreshAsync(state);
+                StartupTrace.Mark($"app: estado del juego = {state}");
+                var count = await RefreshAsync(state);
+                StartupTrace.Mark($"app: tabla Partida cargada ({count} jugadores)");
                 first = false;
 
                 // Bloquea aquí escuchando presencias hasta que el socket se cierre.
@@ -253,8 +265,9 @@ public partial class MainViewModel : ObservableObject
             {
                 break;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                StartupTrace.Mark($"app: conexión falló: {ex.GetType().Name}: {ex.Message}");
                 IsBusy = false;
                 Players.Clear();
                 TeamSummaries.Clear();
@@ -274,7 +287,13 @@ public partial class MainViewModel : ObservableObject
                 }
                 StopPregameOverlay();
                 _historySync = null;
+                var wasConnected = _services is not null;
                 _services = null;
+                if (wasConnected)
+                {
+                    LastMatchVm.UpdateServices(null);
+                    ServicesChanged?.Invoke(null);
+                }
                 _loadedState = "";
                 UpdateStateTitle(); // sin conexión: "Esperando a VALORANT"
                 _lastQueue = null;
@@ -290,12 +309,27 @@ public partial class MainViewModel : ObservableObject
 
     /// Catálogos de valorant-api.com (agentes, iconos de rango, seasons). No cambian
     /// entre reconexiones, así que se cargan una sola vez.
-    private async Task EnsureContentAsync(RGVMonitorServices services)
+    /// Se lanza al abrir la app (no necesita VALORANT), en paralelo con la conexión;
+    /// si falló (sin red) se reintenta en la siguiente llamada.
+    private Task EnsureContentAsync()
     {
-        if (_contentLoaded) return;
-        try { _agents = await services.ValApi.GetAgentsAsync(); } catch { }
-        try { _rankIcons = await services.ValApi.GetRankIconsAsync(); } catch { }
-        try { _seasons = await services.ValApi.GetSeasonsAsync(); } catch { }
+        if (_contentTask is null || (_contentTask.IsCompleted && !_contentLoaded))
+            _contentTask = LoadContentAsync();
+        return _contentTask;
+    }
+
+    private Task? _contentTask;
+
+    private async Task LoadContentAsync()
+    {
+        // Las tres descargas a la vez en vez de una detrás de otra.
+        var api = ValApiContent.Shared;
+        var agents = api.GetAgentsAsync();
+        var rankIcons = api.GetRankIconsAsync();
+        var seasons = api.GetSeasonsAsync();
+        try { _agents = await agents; } catch { }
+        try { _rankIcons = await rankIcons; } catch { }
+        try { _seasons = await seasons; } catch { }
         _contentLoaded = _agents.Count > 0 || _rankIcons.Count > 0;
     }
 

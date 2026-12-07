@@ -49,8 +49,10 @@ public class ValorantApiClient : IValorantApiClient
                     req.Headers.TryAddWithoutValidation(k, v);
             }
 
+            var t = StartupTrace.Start();
             using var resp = await _http.SendAsync(req).ConfigureAwait(false);
             var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+            StartupTrace.End(t, $"riot {(int)resp.StatusCode} {StartupTrace.Short(url)}");
 
             if ((int)resp.StatusCode == 429)
             {

@@ -20,7 +20,24 @@ public class ValApiContent
     public const string Phantom = "ee8e8d15-496b-07ac-e5f6-8fae5d4c7b1a";
     public const string Sheriff = "e336c6b8-418d-9340-d77f-7a9e4cfe0702";
 
-    private static readonly HttpClient Http = new();
+    /// Instancia única para toda la app: es pública (sin auth), así que se puede usar
+    /// antes de conectar con VALORANT y su caché sobrevive a las reconexiones.
+    public static ValApiContent Shared { get; } = new();
+
+    // FastConnect: valorant-api.com tiene IPv6 y, si el de la red está roto, el
+    // HttpClient por defecto tardaba ~42 s en caer a IPv4.
+    private static readonly HttpClient Http = new(Api.FastConnect.CreateHandler())
+    {
+        Timeout = TimeSpan.FromSeconds(30)
+    };
+
+    private static async Task<string> GetTracedAsync(string url)
+    {
+        var t = StartupTrace.Start();
+        var json = await Http.GetStringAsync(url);
+        StartupTrace.End(t, $"valorant-api {StartupTrace.Short(url)}");
+        return json;
+    }
     private Dictionary<string, SkinInfo>? _skins;    // skinUuid(lower) -> info
     private Dictionary<string, AgentInfo>? _agents;  // agentUuid(lower) -> info
     private Dictionary<int, string>? _rankIcons;     // tier -> smallIcon (URL)
@@ -32,7 +49,7 @@ public class ValApiContent
     {
         if (_maps is not null) return _maps;
 
-        var json = await Http.GetStringAsync("https://valorant-api.com/v1/maps");
+        var json = await GetTracedAsync("https://valorant-api.com/v1/maps");
         var map = new Dictionary<string, MapInfo>();
         using var doc = JsonDocument.Parse(json);
         if (doc.RootElement.TryGetProperty("data", out var data) &&
@@ -57,7 +74,7 @@ public class ValApiContent
     {
         if (_seasons is not null) return _seasons;
 
-        var json = await Http.GetStringAsync("https://valorant-api.com/v1/seasons");
+        var json = await GetTracedAsync("https://valorant-api.com/v1/seasons");
         var episodeNames = new Dictionary<string, string>();
         var acts = new List<(string Uuid, string Name, string Parent)>();
 
@@ -97,7 +114,7 @@ public class ValApiContent
     {
         if (_rankIcons is not null) return _rankIcons;
 
-        var json = await Http.GetStringAsync("https://valorant-api.com/v1/competitivetiers");
+        var json = await GetTracedAsync("https://valorant-api.com/v1/competitivetiers");
         var map = new Dictionary<int, string>();
         using var doc = JsonDocument.Parse(json);
         if (doc.RootElement.TryGetProperty("data", out var data) &&
@@ -125,7 +142,7 @@ public class ValApiContent
     {
         if (_agents is not null) return _agents;
 
-        var json = await Http.GetStringAsync(
+        var json = await GetTracedAsync(
             "https://valorant-api.com/v1/agents?isPlayableCharacter=true");
         var map = new Dictionary<string, AgentInfo>();
         using var doc = JsonDocument.Parse(json);
@@ -152,7 +169,7 @@ public class ValApiContent
     {
         if (_skins is not null) return _skins;
 
-        var json = await Http.GetStringAsync("https://valorant-api.com/v1/weapons/skins");
+        var json = await GetTracedAsync("https://valorant-api.com/v1/weapons/skins");
         var map = new Dictionary<string, SkinInfo>();
         using var doc = JsonDocument.Parse(json);
         if (doc.RootElement.TryGetProperty("data", out var data) &&

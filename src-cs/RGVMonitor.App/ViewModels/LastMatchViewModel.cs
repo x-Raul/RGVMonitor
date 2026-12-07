@@ -202,7 +202,18 @@ public partial class LastMatchViewModel : ObservableObject
     public ObservableCollection<LastMatchRowViewModel> AllyPlayers { get; } = new();
     public ObservableCollection<LastMatchRowViewModel> EnemyPlayers { get; } = new();
 
-    public void UpdateServices(RGVMonitorServices? services) => _services = services;
+    /// Sin esto, si la pestaña se abría antes de conectar (p.ej. al arrancar la app) se
+    /// quedaba con el historial local sin estadísticas hasta volver a entrar.
+    public void UpdateServices(RGVMonitorServices? services)
+    {
+        var justConnected = _services is null && services is not null;
+        _services = services;
+        if (justConnected && _hasLoaded && !_loadedFromApi)
+            _ = LoadAsync();
+    }
+
+    private bool _hasLoaded;
+    private bool _loadedFromApi;
 
     [RelayCommand]
     public async Task LoadAsync()
@@ -211,29 +222,34 @@ public partial class LastMatchViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            if (DemoMode.IsEnabled) { await LoadDemoAsync(); return; }
+            _loadedFromApi = false;
+            StartupTrace.Mark($"anterior: cargando (conectado={_services is not null})");
+            if (DemoMode.IsEnabled) { await LoadDemoAsync(); _loadedFromApi = true; return; }
 
-            // Los iconos vienen de valorant-api (no del juego), pero si falla la red
-            // seguimos mostrando la tabla en texto.
-            if (_services is not null)
-            {
-                if (_rankIcons.Count == 0)
-                    try { _rankIcons = await _services.ValApi.GetRankIconsAsync(); } catch { }
-                if (_agents.Count == 0)
-                    try { _agents = await _services.ValApi.GetAgentsAsync(); } catch { }
-                if (_maps.Count == 0)
-                    try { _maps = await _services.ValApi.GetMapsAsync(); } catch { }
-            }
+            // Los iconos vienen de valorant-api (público, no del juego): se piden aunque
+            // VALORANT no esté conectado. Si falla la red, la tabla sale en texto.
+            var valApi = ValApiContent.Shared;
+            var rankIcons = _rankIcons.Count == 0 ? valApi.GetRankIconsAsync() : null;
+            var agents = _agents.Count == 0 ? valApi.GetAgentsAsync() : null;
+            var maps = _maps.Count == 0 ? valApi.GetMapsAsync() : null;
+            if (rankIcons is not null) try { _rankIcons = await rankIcons; } catch { }
+            if (agents is not null) try { _agents = await agents; } catch { }
+            if (maps is not null) try { _maps = await maps; } catch { }
 
             // Fuente fiable: match-details de la última competitiva (equipos y nombres
             // reales, incluidos los que iban en incógnito).
             if (_services is not null && await TryLoadFromApiAsync())
+            {
+                _loadedFromApi = true;
+                StartupTrace.Mark("anterior: cargada desde la API");
                 return;
+            }
 
             // Respaldo sin conexión: el historial local. Puede traer datos antiguos
             // incompletos (partidas mezcladas o sin equipo), así que se avisa.
             // El historial es compartido entre cuentas: filtramos por la conectada o,
             // con VALORANT cerrado, por la última que se conectó.
+            StartupTrace.Mark($"anterior: usando historial local ({_apiFailure})");
             SummaryVisibility = Visibility.Collapsed;
             var store = _services?.Recent ?? new RecentPlayersStore();
             var self = _services?.Auth.Puuid ?? new LastAccountStore().Load();
@@ -261,10 +277,12 @@ public partial class LastMatchViewModel : ObservableObject
             var when = last[0].Encounter.When.LocalDateTime;
             Status = $"{last.Count} jugadores · {when:dd/MM/yyyy HH:mm} · desde el historial local, sin estadísticas"
                    + (last.Count != 10 ? " (datos antiguos incompletos)" : "")
-                   + (_apiFailure.Length > 0 ? $" · sin marcador: {_apiFailure}" : "");
+                   + (_apiFailure.Length > 0 ? $" · sin marcador: {_apiFailure}" : "")
+                   + (_services is null ? " · se completará al conectar con VALORANT" : "");
         }
         finally
         {
+            _hasLoaded = true;
             IsBusy = false;
             _loadLock.Release();
         }
