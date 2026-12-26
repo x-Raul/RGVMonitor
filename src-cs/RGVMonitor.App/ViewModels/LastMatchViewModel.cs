@@ -167,7 +167,8 @@ public partial class LastMatchViewModel : ObservableObject
 
     public LastMatchViewModel(PlayerNotesStore notes) => _notes = notes;
 
-    public event Action? HistoryUpdated;
+    /// Se averiguaron nombres que faltaban en el historial (puuid → nombre).
+    public event Action<IReadOnlyDictionary<string, string>>? HistoryUpdated;
 
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private bool _isBusy;
@@ -215,10 +216,46 @@ public partial class LastMatchViewModel : ObservableObject
     private bool _hasLoaded;
     private bool _loadedFromApi;
 
+    // Para no volver a pedir la misma partida cada vez que se abre la pestaña.
+    private static readonly TimeSpan FreshFor = TimeSpan.FromMinutes(10);
+    // Riot tarda en publicar una partida recién acabada: mientras tanto se sigue mirando.
+    private static readonly TimeSpan PublishWindow = TimeSpan.FromMinutes(5);
+    private DateTimeOffset _loadedAt;
+    private DateTimeOffset _recheckUntil;
+    private string _loadedFor = "";
+    private LastMatchInfo? _loadedInfo;
+
+    /// Acaba de terminar una partida: lo mostrado puede no ser ya la última.
+    public void MatchEnded() => _recheckUntil = DateTimeOffset.UtcNow + PublishWindow;
+
+    private bool IsFresh()
+    {
+        var now = DateTimeOffset.UtcNow;
+        return _loadedFromApi && now >= _recheckUntil && now - _loadedAt < FreshFor
+            && (_services is null || _services.Auth.Puuid == _loadedFor)
+            && AllyPlayers.Concat(EnemyPlayers).All(r => r.Name.Length > 0);
+    }
+
+    /// Botón Recargar: siempre vuelve a preguntar.
     [RelayCommand]
-    public async Task LoadAsync()
+    public Task LoadAsync() => LoadAsync(force: true);
+
+    /// Al abrir la pestaña: solo carga si lo que hay puede estar anticuado.
+    public Task EnsureLoadedAsync() => LoadAsync(force: false);
+
+    private async Task LoadAsync(bool force)
     {
         await _loadLock.WaitAsync();
+        if (!force && !DemoMode.IsEnabled && IsFresh())
+        {
+            // Las etiquetas pudieron cambiar en la pestaña Partida.
+            foreach (var row in AllyPlayers.Concat(EnemyPlayers))
+                row.ApplyNote(_notes.Get(row.Puuid));
+            if (_loadedInfo is { } info) MatchMeta = MetaText(info);
+            _loadLock.Release();
+            return;
+        }
+
         IsBusy = true;
         try
         {
@@ -328,13 +365,16 @@ public partial class LastMatchViewModel : ObservableObject
 
             if (resolvedNames.Count > 0)
             {
-                var filled = services.Recent.BackfillNames(resolvedNames);
+                var filled = await Task.Run(() => services.Recent.BackfillNames(resolvedNames));
                 _notes.BackfillNames(resolvedNames);
                 if (filled > 0)
-                    HistoryUpdated?.Invoke();
+                    HistoryUpdated?.Invoke(resolvedNames);
             }
 
             MarkMvps(rows);
+            _loadedAt = DateTimeOffset.UtcNow;
+            _loadedFor = selfPuuid;
+            _loadedInfo = result.Info;
             ReplacePlayers(rows);
             ApplySummary(result, players.FirstOrDefault(p => p.Puuid == selfPuuid));
             Status = $"{rows.Count} jugadores · última competitiva";
@@ -385,10 +425,7 @@ public partial class LastMatchViewModel : ObservableObject
         MapName = map?.Name ?? "Mapa desconocido";
         MapSplash = string.IsNullOrEmpty(map?.Splash) ? null : new BitmapImage(new Uri(map.Splash));
 
-        var meta = new List<string> { "Competitivo" };
-        if (info.Start is DateTimeOffset start) meta.Add(Relative(start));
-        if (info.Length is TimeSpan len) meta.Add($"{(int)len.TotalMinutes} min");
-        MatchMeta = string.Join(" · ", meta);
+        MatchMeta = MetaText(info);
 
         if (result.RrEarned is int rr)
         {
@@ -425,6 +462,14 @@ public partial class LastMatchViewModel : ObservableObject
         else SelfStatsVisibility = Visibility.Collapsed;
 
         SummaryVisibility = Visibility.Visible;
+    }
+
+    private static string MetaText(LastMatchInfo info)
+    {
+        var meta = new List<string> { "Competitivo" };
+        if (info.Start is DateTimeOffset start) meta.Add(Relative(start));
+        if (info.Length is TimeSpan len) meta.Add($"{(int)len.TotalMinutes} min");
+        return string.Join(" · ", meta);
     }
 
     private static string Relative(DateTimeOffset when)

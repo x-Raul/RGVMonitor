@@ -343,7 +343,7 @@
                                         <StackPanel x:Name="OverlayLinks" Spacing="4" />
                                     </StackPanel>
 
-                                    <Button x:Name="OverlayHelpButton" Content="Ver widgets y demo en el navegador"
+                                    <Button x:Name="OverlayHelpButton" Content="Configurar con vista previa"
                                             Style="{StaticResource GhostButtonStyle}"
                                             Click="OverlayHelpButton_Click" IsEnabled="False"
                                             HorizontalAlignment="Stretch" />

@@ -7,6 +7,7 @@ public class OverlaySettings
 {
     private readonly string _path;
     private readonly string _twitchPath;
+    private readonly string _optionsPath;
 
     public OverlaySettings(string? path = null)
     {
@@ -14,6 +15,7 @@ public class OverlaySettings
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "RGVMonitor", "overlays.txt");
         _twitchPath = Path.Combine(Path.GetDirectoryName(_path)!, "overlays-twitch.txt");
+        _optionsPath = Path.Combine(Path.GetDirectoryName(_path)!, "overlays-options.json");
     }
 
     /// Canal de Twitch para el widget de chat ("" si no hay). Solo letras, números y _.
@@ -35,6 +37,25 @@ public class OverlaySettings
             File.WriteAllText(_twitchPath, CleanChannel(channel));
         }
         catch { /* no crítico */ }
+    }
+
+    /// Opciones del configurador. El canal de Twitch vive en su propio archivo porque
+    /// también se edita desde la app.
+    public OverlayOptions LoadOptions()
+    {
+        OverlayOptions? saved = null;
+        try { if (File.Exists(_optionsPath)) saved = OverlayOptions.Parse(File.ReadAllText(_optionsPath)); }
+        catch { /* ilegible: valores por defecto */ }
+        return (saved ?? new OverlayOptions()) with { Twitch = LoadTwitchChannel() };
+    }
+
+    /// Lanza si no se puede escribir: el configurador avisa de que no se guardó.
+    public void SaveOptions(OverlayOptions options)
+    {
+        var clean = options.Normalize();
+        Directory.CreateDirectory(Path.GetDirectoryName(_optionsPath)!);
+        SafeFile.Write(_optionsPath, clean.ToJson());
+        File.WriteAllText(_twitchPath, clean.Twitch);
     }
 
     public bool LoadEnabled()

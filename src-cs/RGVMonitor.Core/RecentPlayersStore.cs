@@ -23,6 +23,10 @@ public class RecentPlayersStore
 {
     private readonly string _path;
 
+    /// Un solo acceso a la vez al historial, también entre instancias: se usa desde varios
+    /// hilos y dos escrituras cruzadas perderían encuentros.
+    internal static readonly object FileGate = new();
+
     public RecentPlayersStore(string? path = null)
     {
         _path = path ?? Path.Combine(
@@ -32,6 +36,11 @@ public class RecentPlayersStore
 
     /// Resumen por jugador (último nombre/rango, nº de encuentros, última vez visto).
     public List<RecentPlayer> Load(string? excludeMatchId = null)
+    {
+        lock (FileGate) return LoadCore(excludeMatchId);
+    }
+
+    private List<RecentPlayer> LoadCore(string? excludeMatchId)
     {
         var result = new List<RecentPlayer>();
         if (!File.Exists(_path)) return result;
@@ -112,6 +121,11 @@ public class RecentPlayersStore
     /// Con `selfPuuid`, solo cuenta partidas de esa cuenta: el historial es compartido
     /// entre todas las cuentas que se hayan usado en este PC.
     public List<RecentEncounterOf> LoadLastMatch(string? selfPuuid = null)
+    {
+        lock (FileGate) return LoadLastMatchCore(selfPuuid);
+    }
+
+    private List<RecentEncounterOf> LoadLastMatchCore(string? selfPuuid)
     {
         var result = new List<RecentEncounterOf>();
         if (!File.Exists(_path)) return result;
@@ -206,6 +220,11 @@ public class RecentPlayersStore
     /// Busca jugadores cuyo último nombre contiene `query`, con su historial completo.
     public List<RecentMatch> Search(string query, int max = 25)
     {
+        lock (FileGate) return SearchCore(query, max);
+    }
+
+    private List<RecentMatch> SearchCore(string query, int max)
+    {
         var result = new List<RecentMatch>();
         if (!File.Exists(_path) || string.IsNullOrWhiteSpace(query)) return result;
 
@@ -269,6 +288,11 @@ public class RecentPlayersStore
     /// la partida. Devuelve cuántos nombres cambiaron.
     public int BackfillNames(IReadOnlyDictionary<string, string> names)
     {
+        lock (FileGate) return BackfillNamesCore(names);
+    }
+
+    private int BackfillNamesCore(IReadOnlyDictionary<string, string> names)
+    {
         if (names.Count == 0 || !File.Exists(_path)) return 0;
 
         if (TryReadForWrite() is not { } data) return 0;
@@ -299,6 +323,12 @@ public class RecentPlayersStore
     /// Añade un encuentro por jugador (mismo formato que el Python).
     public void Record(IEnumerable<(string Puuid, string Name, int Rank, int Rr, bool Ally, string Agent)> players,
                        string? matchId = null, bool ranked = true)
+    {
+        lock (FileGate) RecordCore(players, matchId, ranked);
+    }
+
+    private void RecordCore(IEnumerable<(string Puuid, string Name, int Rank, int Rr, bool Ally, string Agent)> players,
+                            string? matchId, bool ranked)
     {
         // Si el historial existe pero no se puede leer, este encuentro no se guarda:
         // perder una partida es mejor que pisar todo el historial con una lista vacía.

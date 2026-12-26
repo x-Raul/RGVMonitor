@@ -35,9 +35,9 @@ public partial class PlayerRowViewModel : ObservableObject
         var apiName = PlayerName.ForDisplay(data.Name);
         StoredName = apiName.Length > 0 ? apiName : PlayerName.ForDisplay(knownName);
         Name = StoredName;
+        _incognito = data.Incognito;
+        _hasApiName = apiName.Length > 0;
         IsHiddenName = data.Incognito && Name.Length > 0;
-        NormalNameVisibility = IsHiddenName ? Visibility.Collapsed : Visibility.Visible;
-        HiddenNameVisibility = IsHiddenName ? Visibility.Visible : Visibility.Collapsed;
         Team = data.TeamId;
         IsAlly = isAlly;
         RankName = RankTiers.Name(data.Rank.Tier);
@@ -128,6 +128,19 @@ public partial class PlayerRowViewModel : ObservableObject
         ApplyNote(note);
     }
 
+    private readonly bool _incognito;
+    private readonly bool _hasApiName;
+
+    /// Pone el nombre recién averiguado sin rehacer la fila. El que ya dio la API manda.
+    public void ApplyKnownName(string name)
+    {
+        var value = PlayerName.ForDisplay(name);
+        if (_hasApiName || value.Length == 0) return;
+        StoredName = value;
+        Name = value;
+        IsHiddenName = _incognito;
+    }
+
     private static Brush Resource(string key) => (Brush)Application.Current.Resources[key];
 
     private static Color WithAlpha(Color c, byte alpha) => Color.FromArgb(alpha, c.R, c.G, c.B);
@@ -161,11 +174,17 @@ public partial class PlayerRowViewModel : ObservableObject
     }
 
     public string Puuid { get; }
-    public string Name { get; }
-    public string StoredName { get; }
-    public bool IsHiddenName { get; }
-    public Visibility NormalNameVisibility { get; }
-    public Visibility HiddenNameVisibility { get; }
+    public string StoredName { get; private set; }
+
+    // Observables: el nombre de quien va en incógnito puede llegar con la fila ya dibujada.
+    [ObservableProperty] private string _name = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NormalNameVisibility), nameof(HiddenNameVisibility))]
+    private bool _isHiddenName;
+
+    public Visibility NormalNameVisibility => IsHiddenName ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility HiddenNameVisibility => IsHiddenName ? Visibility.Visible : Visibility.Collapsed;
     public string Team { get; }
     public bool IsAlly { get; }
     public string RankName { get; }

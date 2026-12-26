@@ -16,6 +16,8 @@ public static class FastConnect
     public static SocketsHttpHandler CreateHandler() => new()
     {
         ConnectCallback = ConnectAsync,
+        // El catálogo de skins baja de 3,6 MB a 0,4 MB.
+        AutomaticDecompression = DecompressionMethods.All,
         // Renueva conexiones de vez en cuando por si cambian las IPs del DNS.
         PooledConnectionLifetime = TimeSpan.FromMinutes(10),
     };

@@ -378,24 +378,48 @@ public sealed partial class MainWindow : Window
 
     private readonly OverlaySettings _overlaySettings = new();
     private OverlayServer? _overlayServer;
+    private NowPlayingReader? _musicReader;
 
     private static readonly (string Label, string Query)[] OverlayWidgets =
     {
+        ("Todo (1920×1080)", "all"),
         ("Contador de cola", "queue"),
         ("Selección de agente", "pregame"),
         ("Marcador + momentum", "score"),
         ("Rango y sesión", "session"),
         ("Fin de partida", "mvp"),
         ("Reencuentros", "nemesis"),
+        ("Avisos de evento", "toast"),
         ("Chat de Twitch", "chat"),
-        ("Todo (1920×1080)", "all")
+        ("Música", "music")
     };
 
     private void TwitchChannelBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         _overlaySettings.SaveTwitchChannel(TwitchChannelBox.Text);
-        UpdateOverlayUi();
+
+        // OBS se entera al dejar de escribir, no con cada letra.
+        if (_twitchTimer is null)
+        {
+            _twitchTimer = DispatcherQueue.CreateTimer();
+            _twitchTimer.Interval = TimeSpan.FromMilliseconds(800);
+            _twitchTimer.IsRepeating = false;
+            _twitchTimer.Tick += (_, _) => _overlayServer?.PublishOptions();
+        }
+        _twitchTimer.Stop();
+        _twitchTimer.Start();
     }
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _twitchTimer;
+
+    // Canal cambiado desde el configurador del navegador: se refleja aquí.
+    private void OnOverlayOptionsChanged(OverlayOptions options)
+        => DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_overlayServer?.IsRunning == true) _musicReader?.SetMode(options.Music);
+            if (OverlaySettings.CleanChannel(TwitchChannelBox.Text) != options.Twitch)
+                TwitchChannelBox.Text = options.Twitch;
+        });
 
     private void OverlayToggle_Toggled(object sender, RoutedEventArgs e)
     {
@@ -405,7 +429,11 @@ public sealed partial class MainWindow : Window
 
         if (on)
         {
-            _overlayServer ??= new OverlayServer(ViewModel.Overlay);
+            if (_overlayServer is null)
+            {
+                _overlayServer = new OverlayServer(ViewModel.Overlay, settings: _overlaySettings);
+                _overlayServer.OptionsChanged += OnOverlayOptionsChanged;
+            }
             try { _overlayServer.Start(); }
             catch (Exception ex) { error = ex.Message; }
         }
@@ -416,6 +444,9 @@ public sealed partial class MainWindow : Window
 
         var running = _overlayServer?.IsRunning == true;
         ViewModel.SetOverlayEnabled(running);
+        // La música solo se escucha con los overlays encendidos.
+        if (running) _musicReader ??= new NowPlayingReader(ViewModel.Overlay);
+        _musicReader?.SetMode(running ? _overlaySettings.LoadOptions().Music : MusicFilter.Off);
         if (on && !running)
         {
             // Sin servidor no tiene sentido alimentar el hub: se vuelve a apagar.
@@ -439,18 +470,15 @@ public sealed partial class MainWindow : Window
         ToolTipService.SetToolTip(StreamButton, running ? "Stream · overlays activos" : "Stream");
 
         OverlayStatus.Text = running
-            ? "Copia una URL y pégala en OBS → Fuente de navegador."
+            ? "Copia una URL y pégala una vez en OBS → Fuente de navegador."
             : "Desactivado: la app no abre ningún puerto ni hace llamadas extra.";
 
         OverlayLinks.Children.Clear();
         if (!running) return;
         foreach (var (label, query) in OverlayWidgets)
         {
-            // El chat (y "todo", que lo incluye) necesitan saber de qué canal leer.
-            var channel = OverlaySettings.CleanChannel(TwitchChannelBox.Text);
-            var url = $"{_overlayServer!.BaseUrl}overlay?w={query}"
-                      + (channel.Length > 0 && query is "chat" or "all" ? $"&twitch={channel}" : "");
-            OverlayLinks.Children.Add(CreateOverlayRow(label, url));
+            // Canal y demás opciones las pone el servidor: la URL no cambia al tocarlas.
+            OverlayLinks.Children.Add(CreateOverlayRow(label, $"{_overlayServer!.BaseUrl}overlay?w={query}"));
         }
     }
 

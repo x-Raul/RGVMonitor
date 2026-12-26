@@ -54,7 +54,7 @@ public sealed partial class LastMatchPage : Page
             Bindings.Update();
         }
         Observe(ViewModel);
-        await ViewModel.LoadAsync();
+        await ViewModel.EnsureLoadedAsync();
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)

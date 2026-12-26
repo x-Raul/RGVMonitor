@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using RGVMonitor.Core.Models;
 using RGVMonitor.Core.Services;
 
@@ -13,6 +14,13 @@ public class MatchOrchestrator
     private readonly string _seasonId;
     private readonly PartyService? _party;
 
+    // Rango y estadísticas de los jugadores de la partida en curso. No cambian entre la
+    // selección de agente y el final, así que se piden una vez por jugador. Se vacían al
+    // volver al menú (ahí el rango sí puede haber cambiado). Los fallos no se guardan:
+    // el siguiente refresco los reintenta.
+    private readonly ConcurrentDictionary<string, RankInfo> _rankCache = new();
+    private readonly ConcurrentDictionary<string, PlayerStatsInfo> _statsCache = new();
+
     public MatchOrchestrator(
         CoregameService coregame, PregameService pregame, NamesService names,
         RankService rank, StatsService stats, string seasonId, PartyService? party = null)
@@ -27,11 +35,18 @@ public class MatchOrchestrator
     }
 
     /// IsRanked: true si la partida actual es ranked (solo relevante en INGAME).
-    /// MatchId: id de la partida en curso (null fuera de INGAME); identifica el
-    /// encuentro de forma exacta al guardarlo en el historial.
+    /// MatchId: id de la partida o de la selección en curso (null en el menú); en INGAME
+    /// identifica el encuentro de forma exacta al guardarlo en el historial.
     public async Task<(List<PlayerData> Players, bool IsRanked, string? MatchId)> BuildAsync(
         string gameState, string selfPuuid, IProgress<PlayerData>? progress = null)
     {
+        var useCache = gameState is "PREGAME" or "INGAME";
+        if (!useCache)
+        {
+            _rankCache.Clear();
+            _statsCache.Clear();
+        }
+
         List<MatchPlayer>? players = null;
         var isRanked = false;
         string? matchId = null;
@@ -43,7 +58,7 @@ public class MatchOrchestrator
             matchId = id;
         }
         else if (gameState == "PREGAME")
-            players = await _pregame.GetPlayersAsync(selfPuuid);
+            (matchId, players) = await _pregame.GetMatchAsync(selfPuuid);
         else if (gameState == "MENUS" && _party is not null)
             players = await _party.GetPlayersAsync(selfPuuid);
         if (players is null || players.Count == 0)
@@ -53,8 +68,8 @@ public class MatchOrchestrator
 
         var tasks = players.Select(async p =>
         {
-            var rank = await SafeRank(p.Puuid);
-            var stats = await SafeStats(p.Puuid);
+            var rank = await SafeRank(p.Puuid, useCache);
+            var stats = await SafeStats(p.Puuid, useCache);
             var name = names.TryGetValue(p.Puuid, out var n) ? n : "—";
             var data = new PlayerData(
                 p.Puuid, name, p.TeamId, p.AgentId, p.AccountLevel, p.Incognito, rank, stats);
@@ -70,15 +85,27 @@ public class MatchOrchestrator
         return (results, isRanked, matchId);
     }
 
-    private async Task<RankInfo> SafeRank(string puuid)
+    private async Task<RankInfo> SafeRank(string puuid, bool useCache)
     {
-        try { return await _rank.GetRankAsync(puuid, _seasonId); }
+        if (useCache && _rankCache.TryGetValue(puuid, out var cached)) return cached;
+        try
+        {
+            var rank = await _rank.GetRankAsync(puuid, _seasonId);
+            if (useCache) _rankCache[puuid] = rank;
+            return rank;
+        }
         catch { return new RankInfo(0, 0, 0, null, 0); }
     }
 
-    private async Task<PlayerStatsInfo> SafeStats(string puuid)
+    private async Task<PlayerStatsInfo> SafeStats(string puuid, bool useCache)
     {
-        try { return await _stats.GetStatsAsync(puuid); }
+        if (useCache && _statsCache.TryGetValue(puuid, out var cached)) return cached;
+        try
+        {
+            var stats = await _stats.GetStatsAsync(puuid);
+            if (useCache) _statsCache[puuid] = stats;
+            return stats;
+        }
         catch { return new PlayerStatsInfo(null, null); }
     }
 }

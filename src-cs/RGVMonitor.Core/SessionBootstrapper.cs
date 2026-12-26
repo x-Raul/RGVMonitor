@@ -36,15 +36,15 @@ public static class SessionBootstrapper
     {
         StartupTrace.Mark("bootstrap: inicio");
         var lockfile = LockfileReader.Read();
-        var region = LogParser.ReadRegion();
-        var version = LogParser.ReadVersion();
-        StartupTrace.Mark("bootstrap: lockfile y log leídos");
-
         var localHttp = InsecureHttpClientFactory.Create();
         var local = new LocalApiClient(localHttp, lockfile, TimeSpan.FromSeconds(1));
         var entitlements = await new EntitlementsClient(local).GetAsync();
 
         StartupTrace.Mark("bootstrap: entitlements OK");
+        // Después de comprobar que el cliente responde: con el juego cerrado y un lockfile
+        // viejo, cada reintento leía el log entero para nada.
+        var (region, version) = LogParser.ReadSession();
+        StartupTrace.Mark("bootstrap: log leído");
         var auth = ValorantSession.BuildAuthContext(entitlements, region, version);
 
         var apiHttp = InsecureHttpClientFactory.Create();

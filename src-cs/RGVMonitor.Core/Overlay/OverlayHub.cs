@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using RGVMonitor.Core.Content;
 
@@ -47,10 +48,17 @@ public sealed class OverlayHub
     private DateTimeOffset? _queueSince;
     private string _queueId = "";
     private PregameCard? _pregame;
+    private NowPlaying? _music;
+    private byte[]? _cover;
+    private string _coverId = "";
     private long _seq;
 
     /// Activo solo si el usuario encendió los overlays; la app no le manda nada si no.
     public bool IsEnabled { get; set; }
+
+    /// Overlays abiertos ahora mismo (lo da el servidor). Con 0 no hace falta sondear a Riot.
+    public Func<int>? ViewerCount { get; set; }
+    public bool HasViewers => ViewerCount?.Invoke() > 0;
 
     /// Instantánea JSON nueva tras cada cambio.
     public event Action<string>? Changed;
@@ -146,6 +154,30 @@ public sealed class OverlayHub
         _pregame = card;
         return true;
     });
+
+    /// Canción que suena y su carátula; null = nada que enseñar.
+    public void SetMusic(NowPlaying? song, byte[]? cover)
+    {
+        var coverId = song is null || cover is null ? "" : Convert.ToHexString(SHA256.HashData(cover), 0, 8);
+        Mutate(() =>
+        {
+            // La posición que da cada app baila unas décimas: no cuenta como cambio.
+            var samePlace = song is not null && _music is not null
+                && (song.StartedAt - _music.StartedAt).Duration() < TimeSpan.FromSeconds(1.5);
+            var same = samePlace ? song! with { StartedAt = _music!.StartedAt } == _music : song == _music;
+            if (same && coverId == _coverId) return false;
+            _music = song;
+            _cover = coverId.Length > 0 ? cover : null;
+            _coverId = coverId;
+            return true;
+        });
+    }
+
+    /// Carátula de la canción actual (la sirve /cover).
+    public byte[]? MusicCover
+    {
+        get { lock (_gate) return _cover; }
+    }
 
     public bool HasMatch(string matchId)
     {
@@ -257,6 +289,16 @@ public sealed class OverlayHub
             winProb = _winProb,
             queue = _queueSince is { } since ? new { since, queueId = _queueId } : null,
             pregame = _pregame,
+            music = _music is { } song
+                ? new
+                {
+                    title = song.Title,
+                    artist = song.Artist,
+                    cover = _coverId.Length > 0 ? $"/cover?v={_coverId}" : "",
+                    startedAt = song.StartedAt,
+                    durationMs = (long)song.Duration.TotalMilliseconds
+                }
+                : null,
             rank = _tier > 0
                 ? new
                 {

@@ -30,6 +30,11 @@ public class MatchNamesService
 {
     private readonly IValorantApiClient _api;
 
+    // Última partida ya leída. Una partida terminada no cambia y match-details es la
+    // respuesta más pesada: si vuelve a ser la más reciente no se descarga otra vez.
+    private sealed record ParsedMatch(string MatchId, string SelfPuuid, LastMatchInfo Info, List<LastMatchPlayer> Players);
+    private volatile ParsedMatch? _lastParsed;
+
     public MatchNamesService(IValorantApiClient api) => _api = api;
 
     /// Id de la última partida competitiva jugada por `selfPuuid` (null si no hay).
@@ -98,11 +103,17 @@ public class MatchNamesService
         var failure = "";
         foreach (var (matchId, rrEarned, rrAfter, tierAfter) in updates)
         {
+            if (_lastParsed is { } known && known.MatchId == matchId && known.SelfPuuid == selfPuuid)
+                return new LastMatchResult(matchId, known.Info, known.Players, rrEarned, rrAfter, tierAfter);
+
             var details = await _api.FetchPdAsync($"/match-details/v1/matches/{matchId}");
             var players = ParsePlayers(details, selfPuuid);
             if (players.Count > 0)
-                return new LastMatchResult(matchId!, ParseInfo(details, selfPuuid), players,
-                                           rrEarned, rrAfter, tierAfter);
+            {
+                var info = ParseInfo(details, selfPuuid);
+                _lastParsed = new ParsedMatch(matchId!, selfPuuid, info, players);
+                return new LastMatchResult(matchId!, info, players, rrEarned, rrAfter, tierAfter);
+            }
 
             try
             {
@@ -140,9 +151,21 @@ public class MatchNamesService
     /// confundirla con otra más reciente mientras Riot termina de publicarla.
     public async Task<List<LastMatchPlayer>> GetMatchAsync(string matchId, string selfPuuid)
     {
+        // Al acabar una partida la piden a la vez la tarjeta del overlay y el rellenado de
+        // nombres. Con algún nombre sin publicar sí se vuelve a preguntar.
+        if (_lastParsed is { } known && known.MatchId == matchId && known.SelfPuuid == selfPuuid
+            && AllNamed(known.Players))
+            return known.Players.ToList();
+
         var details = await _api.FetchPdAsync($"/match-details/v1/matches/{matchId}");
-        return ParsePlayers(details, selfPuuid);
+        var players = ParsePlayers(details, selfPuuid);
+        if (AllNamed(players))
+            _lastParsed = new ParsedMatch(matchId, selfPuuid, ParseInfo(details, selfPuuid), players);
+        return players.ToList();
     }
+
+    private static bool AllNamed(List<LastMatchPlayer> players)
+        => players.Count > 0 && players.All(p => p.Name.Length > 0);
 
     public static List<LastMatchPlayer> ParsePlayers(string matchDetailsJson, string selfPuuid)
     {

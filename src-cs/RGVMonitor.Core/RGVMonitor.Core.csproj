@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Overlay\overlay.html" LogicalName="RGVMonitor.Core.Overlay.overlay.html" />
+    <EmbeddedResource Include="Overlay\setup.html" LogicalName="RGVMonitor.Core.Overlay.setup.html" />
   </ItemGroup>
 
 </Project>

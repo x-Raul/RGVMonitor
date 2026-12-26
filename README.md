@@ -13,7 +13,7 @@ RG Valorant Monitor es una aplicación de escritorio para Windows que muestra in
 - Notas y etiquetas locales para jugadores.
 - Exportar e importar el historial de jugadores y las notas desde Ajustes, como copia de seguridad o para pasarlo a otro PC.
 - Información de skins.
-- Overlays opcionales para OBS: marcador en vivo, tarjeta de fin de partida y reencuentros. Se sirven desde `localhost` y vienen desactivados.
+- Overlays opcionales para OBS: marcador en vivo, tarjeta de fin de partida, reencuentros, chat de Twitch y la canción que suena. Se configuran con vista previa en el navegador. Se sirven desde `localhost` y vienen desactivados.
 
 ## Descargar
 

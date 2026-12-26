@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using RGVMonitor.App.Demo;
 using RGVMonitor.Core.Models;
+using RGVMonitor.Core.Services;
 
 namespace RGVMonitor.App.ViewModels;
 
@@ -14,6 +15,9 @@ public partial class SkinsViewModel : ObservableObject
     private RGVMonitorServices? _services;
     private readonly SemaphoreSlim _loadLock = new(1, 1);
     private string _loadedSig = "";
+
+    /// Partida ya cargada en la tabla (null en el menú): evita pedirla otra vez a Riot.
+    public KnownMatch? KnownMatch { get; set; }
 
     [ObservableProperty]
     private string _status = "Cargando skins…";
@@ -36,6 +40,7 @@ public partial class SkinsViewModel : ObservableObject
     {
         _services = services;
         _loadedSig = "";
+        KnownMatch = null;
     }
 
     /// Carga las skins solo si la partida cambió respecto a la última carga;
@@ -58,7 +63,7 @@ public partial class SkinsViewModel : ObservableObject
 
             IsLoading = true;
             Status = "Cargando skins…";
-            var list = await _services.Skins.BuildAsync(_services.Auth.Puuid);
+            var list = await _services.Skins.BuildAsync(_services.Auth.Puuid, KnownMatch);
             Fill(list);
             _loadedSig = matchSig;
             Status = list.Count > 0

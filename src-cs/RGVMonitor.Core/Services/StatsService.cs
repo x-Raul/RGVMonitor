@@ -18,6 +18,7 @@ public class StatsService
         string? matchId;
         using (var doc = JsonDocument.Parse(updates))
         {
+            RiotError.ThrowIfError(doc.RootElement);
             if (!doc.RootElement.TryGetProperty("Matches", out var matches) ||
                 matches.ValueKind != JsonValueKind.Array || matches.GetArrayLength() == 0)
                 return new PlayerStatsInfo(null, null);
@@ -36,6 +37,7 @@ public class StatsService
         int kills = 0, deaths = 0, totalHits = 0, totalHs = 0;
         using var doc = JsonDocument.Parse(matchDetailsJson);
         var root = doc.RootElement;
+        RiotError.ThrowIfError(root);
 
         if (root.TryGetProperty("players", out var players))
             foreach (var p in players.EnumerateArray())

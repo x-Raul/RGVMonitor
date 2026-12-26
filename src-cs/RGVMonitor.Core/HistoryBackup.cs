@@ -66,6 +66,12 @@ public class HistoryBackup
 
     public HistoryImportResult Import(string zipPath)
     {
+        // Que una partida guardada a la vez no se pierda al reescribir el historial.
+        lock (RecentPlayersStore.FileGate) return ImportCore(zipPath);
+    }
+
+    private HistoryImportResult ImportCore(string zipPath)
+    {
         JsonObject incomingStats, incomingNotes;
         using (var zip = ZipFile.OpenRead(zipPath))
         {

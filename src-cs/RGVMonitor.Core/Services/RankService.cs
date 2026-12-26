@@ -19,6 +19,7 @@ public class RankService
     {
         var json = await _api.FetchPdAsync($"/mmr/v1/players/{puuid}");
         using var doc = JsonDocument.Parse(json);
+        RiotError.ThrowIfError(doc.RootElement);
 
         if (!TryGetSeasons(doc.RootElement, out var seasons))
             return new RankInfo(0, 0, 0, null, 0, null);

@@ -722,14 +722,14 @@
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                 <Grid>
-                                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource PlayerNameTextStyle}"
+                                                    <TextBlock Text="{x:Bind Name, Mode=OneWay}" Style="{StaticResource PlayerNameTextStyle}"
                                                                FontSize="14"
-                                                               Visibility="{x:Bind NormalNameVisibility}"
+                                                               Visibility="{x:Bind NormalNameVisibility, Mode=OneWay}"
                                                                ToolTipService.ToolTip="Clic para copiar el nombre"
                                                                Tapped="OnCopyName" />
-                                                    <TextBlock Text="{x:Bind Name}" Style="{StaticResource HiddenPlayerNameTextStyle}"
+                                                    <TextBlock Text="{x:Bind Name, Mode=OneWay}" Style="{StaticResource HiddenPlayerNameTextStyle}"
                                                                FontSize="14"
-                                                               Visibility="{x:Bind HiddenNameVisibility}"
+                                                               Visibility="{x:Bind HiddenNameVisibility, Mode=OneWay}"
                                                                ToolTipService.ToolTip="Nombre oculto · clic para copiarlo"
                                                                Tapped="OnCopyName" />
                                                 </Grid>

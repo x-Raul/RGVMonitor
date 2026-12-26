@@ -24,6 +24,10 @@ public class InsecureHttpClientFactoryTests
         var handler = InsecureHttpClientFactory.CreateHandler();
         Assert.NotNull(handler.ConnectCallback);
     }
+
+    [Fact]
+    public void CreateHandler_AcceptsCompressedResponses()
+        => Assert.Equal(DecompressionMethods.All, InsecureHttpClientFactory.CreateHandler().AutomaticDecompression);
 }
 
 public class FastConnectTests

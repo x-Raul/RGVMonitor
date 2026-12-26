@@ -32,6 +32,7 @@ public partial class MainViewModel : ObservableObject
     private readonly HashSet<string> _backfilledMatches = new();
     private readonly HashSet<string> _warnedTaggedAllies = new();
     private string? _pendingBackfillMatchId;
+    private bool _pendingMatchRanked;
     private string _loadedState = "";
     private bool _contentLoaded;
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
@@ -202,8 +203,8 @@ public partial class MainViewModel : ObservableObject
     {
         _dispatcher = dispatcher;
         LastMatchVm = new LastMatchViewModel(_notes);
-        LastMatchVm.HistoryUpdated += () =>
-            _dispatcher.TryEnqueue(async () => await RefreshCurrentAsync());
+        LastMatchVm.HistoryUpdated += names =>
+            _dispatcher.TryEnqueue(async () => await ApplyResolvedNamesAsync(names));
         // Vale para la carga real y para la demo: las dos rellenan Players con aliados primero.
         Players.CollectionChanged += (_, _) => MarkFirstEnemy();
     }
@@ -250,13 +251,14 @@ public partial class MainViewModel : ObservableObject
                 services.Presence.GameStateChanged += OnGameStateChanged;
                 services.Presence.MatchScoreChanged += OnMatchScoreChanged;
                 services.Presence.QueueChanged += OnQueueChanged;
-                if (Overlay.IsEnabled) EnsureHistorySynced();
 
                 var state = await services.GameState.GetCurrentStateAsync();
                 StartupTrace.Mark($"app: estado del juego = {state}");
                 var count = await RefreshAsync(state);
                 StartupTrace.Mark($"app: tabla Partida cargada ({count} jugadores)");
                 first = false;
+                // Después de la tabla: el historial no compite con ella por las peticiones.
+                if (Overlay.IsEnabled) EnsureHistorySynced();
 
                 // Bloquea aquí escuchando presencias hasta que el socket se cierre.
                 await services.Presence.RunAsync(ct);
@@ -345,8 +347,10 @@ public partial class MainViewModel : ObservableObject
                 // Capturamos el id antes del retraso de publicación: una partida nueva
                 // no debe hacer que esta tarea rellene el encuentro equivocado.
                 var completedMatchId = _pendingBackfillMatchId;
+                LastMatchVm.MatchEnded();
                 _ = BackfillNamesAsync(completedMatchId);
-                if (Overlay.IsEnabled)
+                // La tarjeta solo sale en competitivas: en las demás no se pregunta.
+                if (Overlay.IsEnabled && (completedMatchId is null || _pendingMatchRanked))
                     _ = PushMatchResultAsync(completedMatchId);
             }
 
@@ -356,11 +360,7 @@ public partial class MainViewModel : ObservableObject
                 // volver a mandarlo aunque se repita el de la anterior.
                 if (state == "PREGAME") _overlayMapUrl = "";
                 Overlay.SetGameState(state);
-                if (state == "PREGAME")
-                {
-                    EnsureHistorySynced();
-                    StartPregameOverlay();
-                }
+                if (state == "PREGAME") StartPregameOverlay();
                 else StopPregameOverlay();
             }
 
@@ -369,6 +369,10 @@ public partial class MainViewModel : ObservableObject
 
             if (state != _loadedState)
                 await RefreshAsync(state);
+
+            // Después de la tabla: el historial no compite con ella por las peticiones.
+            if (state == "PREGAME" && Overlay.IsEnabled)
+                EnsureHistorySynced();
         });
 
     /// Rellena a posteriori los nombres que Riot ocultó durante la partida.
@@ -418,7 +422,7 @@ public partial class MainViewModel : ObservableObject
 
                 if (names.Count == 0) continue;
 
-                var filled = services.Recent.BackfillNames(names);
+                var filled = await Task.Run(() => services.Recent.BackfillNames(names));
                 _notes.BackfillNames(names);
 
                 // Una respuesta parcial no cierra el proceso: Riot puede publicar los
@@ -431,14 +435,32 @@ public partial class MainViewModel : ObservableObject
                     _pendingBackfillMatchId = null;
 
                 // Si la siguiente selección/partida ya estaba dibujada con el índice
-                // anterior, la reconstruimos para que muestre Nombre#TAG (oculto).
+                // anterior, se actualiza para que muestre Nombre#TAG (oculto).
                 if (filled > 0)
-                    await RefreshCurrentAsync();
+                    await ApplyResolvedNamesAsync(names);
 
                 if (allResolved) return;
             }
             catch { /* reintentamos; si no sale, no es crítico */ }
         }
+    }
+
+    /// Lleva a la tabla los nombres recién averiguados. En selección o partida solo cambia
+    /// el texto de las filas, sin pedir nada a Riot. En el lobby sí se recarga: son pocas
+    /// peticiones y así el rango refleja la partida que acaba de terminar.
+    private async Task ApplyResolvedNamesAsync(IReadOnlyDictionary<string, string> names)
+    {
+        foreach (var (puuid, name) in names)
+        {
+            if (_recentIndex.TryGetValue(puuid, out var seen))
+                _recentIndex[puuid] = seen with { Name = name };
+            foreach (var row in Players)
+                if (row.Puuid == puuid)
+                    row.ApplyKnownName(name);
+        }
+
+        if (_loadedState is not ("PREGAME" or "INGAME"))
+            await RefreshCurrentAsync();
     }
 
     /// Recarga manual del estado actual (botón refrescar).
@@ -464,7 +486,7 @@ public partial class MainViewModel : ObservableObject
         // Serializa refrescos: dos a la vez (cambio de estado + botón) corromperían la
         // lista de filas en el hilo de UI.
         await _refreshLock.WaitAsync();
-        if (_services is null) { _refreshLock.Release(); return 0; }
+        if (_services is not { } services) { _refreshLock.Release(); return 0; }
 
         IsBusy = true;
         Players.Clear();
@@ -472,24 +494,25 @@ public partial class MainViewModel : ObservableObject
         AllySummary = EnemySummary = null;
         Status = $"Cargando {Label(state)}…";
 
-        var selfPuuid = _services.Auth.Puuid;
+        var selfPuuid = services.Auth.Puuid;
         try
         {
-            var (list, isRanked, matchId) = await _services.Orchestrator.BuildAsync(state, selfPuuid);
+            var (list, isRanked, matchId) = await services.Orchestrator.BuildAsync(state, selfPuuid);
 
             // Historial previo (para el aviso "ya jugué"). Durante una partida se
             // excluye explícitamente su id, incluso si ya quedó guardada antes de un
             // reinicio o refresco de la app.
             // Se carga siempre (no solo en partida): también sirve para recuperar el
             // nombre de quien juega en modo incógnito.
-            _recentIndex = _services.Recent.Load(state == "INGAME" ? matchId : null)
-                .GroupBy(p => p.Puuid).ToDictionary(g => g.Key, g => g.First());
+            // Fuera del hilo de UI: el archivo crece con cada partida.
+            _recentIndex = await Task.Run(() => services.Recent.Load(state == "INGAME" ? matchId : null)
+                .GroupBy(p => p.Puuid).ToDictionary(g => g.Key, g => g.First()));
 
             // Puuids de mi party (para resaltarlos en verde).
             var partyPuuids = new HashSet<string>();
             try
             {
-                var party = await _services.Party.GetPlayersAsync(selfPuuid);
+                var party = await services.Party.GetPlayersAsync(selfPuuid);
                 if (party is not null)
                     foreach (var m in party) partyPuuids.Add(m.Puuid);
             }
@@ -525,11 +548,13 @@ public partial class MainViewModel : ObservableObject
             if (state is "INGAME" or "PREGAME" && list.Count > 0)
             {
                 CurrentMatchSig = string.Join(",", list.Select(p => p.Puuid).OrderBy(x => x));
+                SkinsVm.KnownMatch = matchId is null ? null : new KnownMatch(matchId, state == "PREGAME", list);
                 _ = ApplySkinWarningsAsync(CurrentMatchSig);
             }
             else
             {
                 CurrentMatchSig = "";
+                SkinsVm.KnownMatch = null;
             }
 
             return list.Count;
@@ -656,7 +681,7 @@ public partial class MainViewModel : ObservableObject
     private void RecordEncounters(string state, List<PlayerData> list, string? selfTeam, bool isRanked,
                                   string? matchId)
     {
-        if (_services is null || state != "INGAME" || list.Count == 0) return;
+        if (_services is not { } services || state != "INGAME" || list.Count == 0) return;
 
         // Sin match id no guardamos: es lo que identifica la partida sin ambigüedad
         // (antes se usaba la lista de puuids y dos registros del mismo segundo se
@@ -676,14 +701,12 @@ public partial class MainViewModel : ObservableObject
                 ? p.Name
                 : KnownName(p.Puuid) ?? "";
             return (p.Puuid, name, p.Rank.Tier, p.Rank.Rr, ally, agentName);
-        });
+        }).ToList(); // se calcula aquí: usa estado de la interfaz
 
-        try
-        {
-            _services.Recent.Record(rows, matchId, isRanked);
-            _pendingBackfillMatchId = matchId;
-        }
-        catch { /* no crítico */ }
+        _pendingBackfillMatchId = matchId;
+        _pendingMatchRanked = isRanked;
+        // Escribir el historial no debe trabar la ventana. Record no lanza si falla el disco.
+        _ = Task.Run(() => services.Recent.Record(rows, matchId, isRanked));
     }
 
     private void UpdateSelfRank(List<PlayerData> list, string selfPuuid)
@@ -830,29 +853,42 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            try { if (_historySync is { } sync) await sync; }
-            catch { /* sin historial nuevo: se usa lo que haya en caché */ }
-
             string? matchId = null;
             List<PlayedMatch>? history = null;
+            Task? historySource = null; // sincronización con la que se leyó `history`
             while (!ct.IsCancellationRequested)
             {
                 var services = _services;
                 if (services is null || !Overlay.IsEnabled) return;
+                // Con tu agente ya bloqueado (o si Riot falla) se pregunta la mitad de veces.
+                var wait = TimeSpan.FromSeconds(2.5);
+                // Sin ningún overlay abierto en OBS no hay a quién enseñárselo.
+                if (!Overlay.HasViewers)
+                {
+                    await Task.Delay(wait, ct);
+                    continue;
+                }
                 try
                 {
-                    history ??= _playedStore.Load(services.Auth.Puuid);
+                    // Se empieza con lo que haya en caché y se relee al acabar la sincronización.
+                    var synced = _historySync is { IsCompleted: true } done ? done : null;
+                    if (history is null || (synced is not null && synced != historySource))
+                    {
+                        history = _playedStore.Load(services.Auth.Puuid);
+                        historySource = synced;
+                    }
                     var (id, pick, agents) = await services.Pregame.GetPickAsync(services.Auth.Puuid, matchId);
                     matchId = id;
                     if (pick is not null && !ct.IsCancellationRequested)
                     {
                         await PublishPregameAsync(services, pick, history);
                         PublishNemesis(agents);
+                        if (pick.Locked) wait *= 2;
                     }
                 }
-                catch (OperationCanceledException) { throw; }
-                catch { matchId = null; }
-                await Task.Delay(TimeSpan.FromSeconds(2.5), ct);
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch { matchId = null; wait *= 2; }
+                await Task.Delay(wait, ct);
             }
         }
         catch (OperationCanceledException) { }
